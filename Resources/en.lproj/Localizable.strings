@@ -32,7 +32,7 @@
 "Add Folder…" = "Add Folder…";
 "Allow it in System Settings, under Login Items." = "Allow it in System Settings, under Login Items.";
 "An agent is open in a folder above" = "An agent is open in a folder above";
-"An estimate from the API list price, not a bill. With a subscription you are not charged this amount." = "An estimate from the API list price, not a bill. With a subscription you are not charged this amount.";
+"An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount." = "An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount.";
 "Back" = "Back";
 "Bisect not finished" = "Bisect not finished";
 "Branches with recent work or a folder of their own appear here." = "Branches with recent work or a folder of their own appear here.";

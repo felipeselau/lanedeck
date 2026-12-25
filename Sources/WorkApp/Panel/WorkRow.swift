@@ -163,7 +163,7 @@ private struct UsageLine: View {
             }
         }
         .monospacedDigit()
-        .help(L("An estimate from the API list price, not a bill. With a subscription you are not charged this amount."))
+        .help(L("An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount."))
         .accessibilityElement(children: .combine)
     }
 

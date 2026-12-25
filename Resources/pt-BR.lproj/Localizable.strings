@@ -32,7 +32,7 @@
 "Add Folder…" = "Adicionar Pasta…";
 "Allow it in System Settings, under Login Items." = "Permita nos Ajustes do Sistema, em Itens de Início.";
 "An agent is open in a folder above" = "Há um agente aberto numa pasta acima";
-"An estimate from the API list price, not a bill. With a subscription you are not charged this amount." = "Estimativa pelo preço de lista da API, não é uma cobrança. Quem usa assinatura não paga este valor.";
+"An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount." = "Estimativa com o uso gravado neste Mac e os preços de lista da API. Algumas chamadas internas do Claude Code ficam de fora. Não é cobrança: com assinatura, você não paga este valor.";
 "Back" = "Voltar";
 "Bisect not finished" = "Bisect pela metade";
 "Branches with recent work or a folder of their own appear here." = "Branches com trabalho recente ou com pasta própria aparecem aqui.";
