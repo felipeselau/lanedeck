@@ -216,10 +216,12 @@ public struct WorkItem: Equatable, Sendable, Identifiable {
     public var branch: BranchState
     public var remote: RemoteBranch?
     public var servers: [LocalServer]
+    public var agents: [AgentPresence]
 
     public init(
         repository: Repository, github: GitHubSlug? = nil, defaultBranch: String? = "main", hasRemote: Bool = true,
-        branch: BranchState, remote: RemoteBranch? = nil, servers: [LocalServer] = []
+        branch: BranchState, remote: RemoteBranch? = nil, servers: [LocalServer] = [],
+        agents: [AgentPresence] = []
     ) {
         self.repository = repository
         self.github = github
@@ -228,6 +230,7 @@ public struct WorkItem: Equatable, Sendable, Identifiable {
         self.branch = branch
         self.remote = remote
         self.servers = servers
+        self.agents = agents
     }
 
     public var id: ID { ID(repository: repository.id, branch: branch.name, path: branch.worktree?.path) }

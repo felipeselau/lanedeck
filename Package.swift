@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "DevMenubar",
+    name: "Lanedeck",
     platforms: [.macOS(.v14)],
     products: [.executable(name: "WorkApp", targets: ["WorkApp"])],
     targets: [

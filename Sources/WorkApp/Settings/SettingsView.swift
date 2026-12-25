@@ -1,0 +1,77 @@
+import SwiftUI
+import WorkSystem
+
+struct SettingsView: View {
+    static let size = CGSize(width: 480, height: 520)
+    let model: WorkModel
+    let login: LoginItem
+    let addFolder: () -> Void
+
+    var body: some View {
+        @Bindable var preferences = model.preferences
+        Form {
+            Section {
+                ForEach(preferences.roots, id: \.self) { root in
+                    HStack {
+                        Label((root.path as NSString).abbreviatingWithTildeInPath, systemImage: "folder").lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button(L("Remove")) {
+                            preferences.removeRoot(root)
+                            Task { await model.rootsChanged() }
+                        }
+                        .accessibilityLabel(L("Remove %@ from the list", root.lastPathComponent))
+                    }
+                }
+                Button(L("Add Folder…"), action: addFolder)
+            } header: {
+                Text(L("Code Folders"))
+            } footer: {
+                Text(L("Repositories and worktrees are looked for inside these folders. Removing one from the list deletes nothing."))
+                    .foregroundStyle(.secondary)
+            }
+            Section(L("Open In")) {
+                AppPicker(title: L("Editor"), identifiers: OpenIn.editors, choice: $preferences.editor)
+                AppPicker(title: L("Terminal"), identifiers: OpenIn.terminals, choice: $preferences.terminal)
+            }
+            Section {
+                LabeledContent(L("GitHub"), value: gitHub)
+            } footer: {
+                Text(L("Uses the account you signed in to with gh. {app} never sees or stores your token.")).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle(L("Open at login"), isOn: Binding { login.isOn } set: { login.set($0) })
+                if login.needsApproval { Text(L("Allow it in System Settings, under Login Items.")).foregroundStyle(.secondary) }
+                if let problem = login.problem { Text(problem).foregroundStyle(.secondary) }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .onAppear { login.refresh() }
+    }
+
+    private var gitHub: String {
+        switch model.access {
+        case .ready: L("Signed in")
+        case .signedOut: L("Not signed in")
+        case .notInstalled: L("gh is not installed")
+        case nil: L("Not checked yet")
+        }
+    }
+}
+
+private struct AppPicker: View {
+    let title: String
+    let identifiers: [String]
+    @Binding var choice: String?
+
+    var body: some View {
+        let installed = OpenIn.installed(identifiers)
+        if installed.isEmpty {
+            LabeledContent(title, value: L("None found, Finder is used"))
+        } else {
+            Picker(title, selection: Binding { OpenIn.chosen(choice, from: identifiers) ?? "" } set: { choice = $0 }) {
+                ForEach(installed, id: \.self) { Text(OpenIn.name($0)).tag($0) }
+            }
+        }
+    }
+}

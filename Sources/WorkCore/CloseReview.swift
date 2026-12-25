@@ -14,6 +14,7 @@ public enum CloseBlocker: Hashable, Sendable {
     case unpushed(Int)
     case nestedRepository(String)
     case changedOnDisk
+    case agentInUse(AgentKind)
 }
 
 public struct IgnoredEntry: Hashable, Sendable {
