@@ -10,7 +10,7 @@ import Testing
     }
 
     private static func placeholders(_ text: String) -> [String] {
-        text.matches(of: /%@|%d|\{app\}/).map { String($0.output) }.sorted()
+        text.matches(of: #/%@|%d|\{app\}/#).map { String($0.output) }.sorted()
     }
 
     @Test func everySentenceExistsInBothLanguages() throws {
@@ -20,8 +20,8 @@ import Testing
         var used: Set<String> = []
         for file in files where file.pathExtension == "swift" {
             let text = try String(contentsOf: file, encoding: .utf8)
-            used.formUnion(text.matches(of: /\bL\("([^"]+)"/).map { String($0.output.1) })
-            used.formUnion(text.matches(of: /(?:one|many): "([^"]+)"/).map { String($0.output.1) })
+            used.formUnion(text.matches(of: #/\bL\("([^"]+)"/#).map { String($0.output.1) })
+            used.formUnion(text.matches(of: #/(?:one|many): "([^"]+)"/#).map { String($0.output.1) })
         }
         #expect(used.count > 80)
         #expect(used.subtracting(english.keys).isEmpty)

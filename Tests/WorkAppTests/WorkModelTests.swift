@@ -1,0 +1,156 @@
+import Foundation
+import Testing
+import WorkCore
+@testable import WorkApp
+
+@MainActor
+@Suite struct WorkModelTests {
+    private func make(_ change: (SampleSource) -> Void = { _ in }) async -> (WorkModel, SampleSource) {
+        let store = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        let preferences = Preferences(store: store)
+        preferences.addRoots([URL(fileURLWithPath: "/Users/you/code")])
+        let source = SampleWork.source()
+        change(source)
+        let model = WorkModel(source: source, preferences: preferences)
+        await model.refresh(everything: true)
+        return (model, source)
+    }
+
+    private func finished(_ model: WorkModel) throws -> WorkItem {
+        try #require(model.items.first { $0.branch.name == "search-filters" })
+    }
+
+    @Test func listStartsWithTheAgentThatWaitsAndEndsWithWhatCanBeClosed() async {
+        let (model, _) = await make()
+        #expect(model.items.first?.branch.name == "checkout-pix")
+        #expect(model.items.last?.branch.name == "search-filters")
+        #expect(model.attentionCount == 2)
+        #expect(model.items.first?.agentUsage?.estimatedDollars == 4.18)
+    }
+
+    @Test func closingStopsTheServerThenRemovesTheFolder() async throws {
+        let (model, source) = await make()
+        let item = try finished(model)
+        await model.askToClose(item)
+        #expect(source.log == ["review"])
+        await model.confirmClose()
+        #expect(source.log == ["review", "review", "stop next", "close"])
+        #expect(model.notice == .closed("search-filters"))
+        #expect(model.page == .list)
+    }
+
+    @Test func nothingHappensWithoutConfirmation() async throws {
+        let (model, source) = await make()
+        await model.askToClose(try finished(model))
+        model.cancelClose()
+        await model.confirmClose()
+        #expect(source.log == ["review"])
+    }
+
+    @Test func aNewIgnoredFileAsksAgainAndStopsNothing() async throws {
+        var changed = SampleWork.closing
+        changed.ignored.append(IgnoredEntry(path: "secrets.env", isDirectory: false))
+        let (model, source) = await make { $0.reviews = [SampleWork.closing, changed] }
+        await model.askToClose(try finished(model))
+        await model.confirmClose()
+        #expect(source.log == ["review", "review"])
+        guard case .close(let request) = model.page else { Issue.record("expected another question"); return }
+        #expect(request.wasUpdated)
+        #expect(request.review == changed)
+    }
+
+    @Test func anAgentThatArrivesAfterTheQuestionBlocksIt() async throws {
+        let (model, source) = await make()
+        await model.askToClose(try finished(model))
+        source.agents.append(AgentPresence(kind: .claudeCode, activity: .idle, workingDirectory: SampleWork.closing.path + "/src"))
+        await model.confirmClose()
+        #expect(!source.log.contains("close"))
+        #expect(!source.log.contains("stop next"))
+        guard case .close(let request) = model.page else { Issue.record("expected a blocked page"); return }
+        #expect(request.review.blockers == [.agentInUse(.claudeCode)])
+        await model.confirmClose()
+        #expect(!source.log.contains("close"))
+    }
+
+    @Test func aServerThatStartedAfterTheQuestionAsksAgain() async throws {
+        let (model, source) = await make()
+        await model.askToClose(try finished(model))
+        var other = try #require(source.servers.first { $0.name == "next" })
+        other.identity.pid = 999
+        source.servers.append(other)
+        await model.confirmClose()
+        #expect(!source.log.contains("close"))
+        #expect(!source.log.contains { $0.hasPrefix("stop") })
+    }
+
+    @Test func theFolderStaysWhenTheServerDoesNotStop() async throws {
+        let (model, source) = await make { $0.stopOutcome = .stillRunning }
+        await model.askToClose(try finished(model))
+        await model.confirmClose()
+        #expect(!source.log.contains("close"))
+        guard case .serverStillRunning = model.notice else { Issue.record("expected a notice"); return }
+    }
+
+    @Test func forceIsNeverTheFirstAttempt() async throws {
+        let (model, source) = await make { $0.stopOutcome = .stillRunning }
+        let server = try #require(model.items.first?.servers.first)
+        await model.stop(server)
+        #expect(source.log == ["stop vite"])
+    }
+
+    @Test func lateReviewDoesNotReopenAClosedPanel() async throws {
+        let (model, _) = await make()
+        model.page = .reviewing(try finished(model))
+        model.panelClosed()
+        #expect(model.page == .list)
+    }
+
+    @Test func offlineKeepsWhatWasKnown() async throws {
+        let (model, source) = await make()
+        source.problem = .offline
+        await model.refresh(everything: true)
+        #expect(model.items.first { $0.branch.name == "cart-drawer" }?.nextStep == .fixChecks(["test-e2e", "lint"]))
+        #expect(model.problems[SampleWork.shop] == .offline)
+    }
+
+    @Test func aBrokenInactiveAccountDoesNotHideGitHub() async {
+        let (model, _) = await make { $0.gitHubAccess = .signedOut }
+        #expect(model.access == .ready)
+        #expect(model.items.contains { $0.pullRequest?.number == 212 })
+    }
+
+    @Test func aBranchGitHubDidNotAnswerForKeepsItsLastState() async {
+        let (model, source) = await make()
+        source.remote[SampleWork.shop]?["cart-drawer"] = nil
+        await model.refresh(everything: true)
+        #expect(model.items.first { $0.branch.name == "cart-drawer" }?.pullRequest?.number == 212)
+    }
+
+    @Test func signedOutStillShowsLocalWork() async {
+        let (model, _) = await make { $0.gitHubAccess = .signedOut; $0.problem = .signedOut }
+        #expect(model.access == .signedOut)
+        #expect(model.items.count == 6)
+        #expect(model.items.allSatisfy { $0.remote == nil })
+    }
+
+    @Test func removingTheLastFolderEmptiesTheList() async {
+        let (model, _) = await make()
+        model.preferences.roots.forEach(model.preferences.removeRoot)
+        await model.rootsChanged()
+        #expect(model.items.isEmpty)
+    }
+}
+
+@Suite struct LinkTests {
+    @Test func branchNamesAreEscapedInAddresses() {
+        let branch = BranchState(name: "fix/ação #2", head: "a", lastCommit: .now)
+        let item = WorkItem(repository: Repository(commonDirectory: "/x", name: "x"), github: GitHubSlug(owner: "acme", name: "shop"), branch: branch)
+        #expect(item.gitHubLink?.url.absoluteString == "https://github.com/acme/shop/compare/main...fix/a%C3%A7%C3%A3o%20%232?expand=1")
+    }
+
+    @Test func branchThatWasNeverPushedHasNoAddress() {
+        let branch = BranchState(name: "x", head: "a", lastCommit: .now, hasRemoteBranch: false)
+        let item = WorkItem(repository: Repository(commonDirectory: "/x", name: "x"), github: GitHubSlug(owner: "a", name: "b"), branch: branch)
+        #expect(item.gitHubLink == nil)
+    }
+}

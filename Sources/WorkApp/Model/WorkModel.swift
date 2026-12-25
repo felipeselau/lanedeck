@@ -177,8 +177,8 @@ final class WorkModel {
         guard !wanted.isEmpty else { return }
         let access = await source.access()
         guard run == generation else { return }
-        self.access = access
-        guard access == .ready else {
+        guard access != .notInstalled else {
+            self.access = access
             remote = [:]
             return rebuild()
         }
@@ -192,7 +192,8 @@ final class WorkModel {
             for await (slug, result) in group where run == generation {
                 switch result {
                 case .success(let found):
-                    remote[slug] = found
+                    let known = (remote[slug] ?? [:]).filter { wanted[slug]?.contains($0.key) == true }
+                    remote[slug] = known.merging(found) { $1 }
                     problems[slug] = nil
                 case .failure(let error):
                     let problem = error as? GitHubReader.Problem ?? .other("")
@@ -202,6 +203,7 @@ final class WorkModel {
             }
         }
         guard run == generation else { return }
+        self.access = wanted.keys.contains { problems[$0] == .signedOut } ? .signedOut : .ready
         rebuild()
     }
 

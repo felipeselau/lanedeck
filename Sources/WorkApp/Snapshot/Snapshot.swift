@@ -27,7 +27,7 @@ enum Snapshot {
             if let item = model.items.first(where: { $0.branch.name == "search-filters" }) { await model.askToClose(item) }
         },
         Scene(name: "signed-out") { model, source in
-            source.gitHubAccess = .signedOut
+            source.problem = .signedOut
             await model.refresh(everything: true)
         },
         Scene(name: "first-run", hasRoots: false),
