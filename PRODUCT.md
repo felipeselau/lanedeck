@@ -28,4 +28,4 @@ Finds repositories and worktrees in chosen folders. Shows uncommitted and unpush
 - Uses the `gh` login that already exists. Stores no token. No telemetry, no Accessibility permission.
 - Low use of energy at rest.
 - English and Brazilian Portuguese. Serious and modern, close to Apple's own apps.
-- The name is provisional.
+- The name is Lanedeck: a lane for each branch, on a deck. A sibling of Trackdeck.

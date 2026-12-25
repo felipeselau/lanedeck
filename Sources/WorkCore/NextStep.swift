@@ -60,6 +60,11 @@ extension WorkItem {
 
     public var unpushed: Int { hasMergeProof ? 0 : branch.unpushed }
 
+    public var agentUsage: SessionUsage? {
+        let known = agents.compactMap(\.usage)
+        return known.count == agents.filter { $0.session != nil }.count ? SessionUsage.total(known) : nil
+    }
+
     public var lastActivity: Date { max(branch.lastCommit, branch.worktree?.lastEdit ?? .distantPast) }
 
     public var nextStep: NextStep {

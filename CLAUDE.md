@@ -1,4 +1,4 @@
-# Dev Menubar (provisional name)
+# Lanedeck
 
 Native macOS menu bar app for developers. One line per branch in progress, never one per module.
 It answers three questions: what was I working on, what is left, what can I close.
@@ -17,7 +17,7 @@ SwiftUI and Swift Package Manager; there is no Xcode on this Mac.
 - `git worktree remove` is the only command that changes a repository. Never `--force`, never for the main worktree, always after a fresh check and a confirmation.
 - A process gets a signal only after its PID, start time, command and port are checked again. SIGTERM first.
 - The GitHub login belongs to `gh`. The app never reads, asks for or stores a token.
-- Agents are only observed. Never read their files or conversations, install hooks or change their settings. Show "working" only when the agent itself says so.
+- Agents are only observed. Never install hooks or change their settings. Only `ClaudeUsageReader` opens session files, for identifiers, model and token counts, never text. Show "working" only when the agent itself says so.
 - No telemetry. No Accessibility permission.
 - Tests create their own temporary repositories and processes. They never touch real ones, and they clean up.
 - Snapshots are drawn off screen. They open no visible window and never capture the screen.

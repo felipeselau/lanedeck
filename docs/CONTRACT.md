@@ -57,6 +57,18 @@ public struct AgentReader: Sendable {
 - Every other agent is only `open`: a process and its working directory. That does not prove work.
 - It never reads an agent's files or conversations, and never installs a hook or changes a setting.
 
+## WorkSystem/Usage
+
+```swift
+public actor ClaudeUsageReader {
+    public init(projects: URL? = nil)                    // default ~/.claude/projects
+    public func usage(ofSession id: String) -> SessionUsage?   // nil = unavailable, never a made-up zero
+}
+```
+
+- The one place that opens Claude Code's session files, whose format is not promised to be stable. It decodes identifiers, model and token counts only. Conversation text is never decoded, kept, logged or shown. `~/.claude/jobs` is never opened.
+- Money is an estimate from list prices in `WorkCore/ModelPrices.swift`, which carries the date they were checked. An unknown model gives tokens and no estimate.
+
 ## WorkSystem/GitHub
 
 ```swift

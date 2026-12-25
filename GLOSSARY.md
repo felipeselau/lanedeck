@@ -10,6 +10,8 @@
 - **Tool process**: an editor, agent or language server that listens on a port. It is never shown as a server and never stopped.
 - **Agent**: a coding agent, such as Claude Code or Codex, whose working directory is inside a worktree. It is working, waiting for the person, idle, or just open when its activity cannot be known.
 - **In use**: a worktree with an agent in it. It is always a work item and can never be closed.
+- **Lane**: the line of a work item in the panel. In Portuguese: raia.
+- **Usage**: the tokens an agent session used, and what they would cost at the API list price. Always an estimate, never a bill.
 - **Next step**: the one thing that is left for a work item. It decides the sentence and the section.
 - **Close**: stop the item's servers and remove its linked worktree. The branch itself stays in the repository.
 - **Blocker**: a fact that makes closing impossible.
