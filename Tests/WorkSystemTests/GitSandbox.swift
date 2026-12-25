@@ -69,9 +69,11 @@ final class GitSandbox: @unchecked Sendable {
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
         try process.run()
         let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
+        ended.wait()
         if !failing { try #require(process.terminationStatus == 0, "git \(arguments): \(text)") }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }

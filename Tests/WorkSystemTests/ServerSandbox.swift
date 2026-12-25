@@ -19,7 +19,7 @@ final class ServerSandbox: @unchecked Sendable {
     func cleanUp() {
         for process in lock.withLock({ processes }) where process.isRunning {
             kill(process.processIdentifier, SIGKILL)
-            process.waitUntilExit()
+            for _ in 0..<500 where process.isRunning { usleep(10_000) }
         }
         try? FileManager.default.removeItem(at: base)
     }

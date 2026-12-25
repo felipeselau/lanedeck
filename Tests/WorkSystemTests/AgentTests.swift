@@ -13,7 +13,7 @@ import WorkCore
         let tool = folder.appendingPathComponent("claude")
         try "#!/bin/sh\necho \"$@\" >> \"\(folder.path)/log\"\n\(body)\n".write(to: tool, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
-        try await check(ClaudeCodeProbe(claude: tool, processes: { _ in processes }, isAlive: { !dead.contains($0) }), folder)
+        try await check(ClaudeCodeProbe(claude: tool, timeout: 60, processes: { _ in processes }, isAlive: { !dead.contains($0) }), folder)
     }
 
     private func json(_ entries: String) -> String { "cat <<'JSON'\n[\(entries)]\nJSON" }

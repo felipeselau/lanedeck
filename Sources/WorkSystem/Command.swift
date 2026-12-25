@@ -13,7 +13,6 @@ public struct CommandResult: Sendable {
 public enum CommandProblem: Error { case couldNotStart(String) }
 
 public enum Command {
-    private static let reading = DispatchQueue(label: "command.reading", qos: .userInitiated, attributes: .concurrent)
     private static let running: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "command.running"
@@ -54,8 +53,10 @@ public enum Command {
 
         let pipes = DispatchGroup()
         let box = OutputBox()
-        reading.async(group: pipes) { box.output = output.fileHandleForReading.readDataToEndOfFile() }
-        reading.async(group: pipes) { box.errors = errors.fileHandleForReading.readDataToEndOfFile() }
+        pipes.enter()
+        Thread.detachNewThread { box.output = output.fileHandleForReading.readDataToEndOfFile(); pipes.leave() }
+        pipes.enter()
+        Thread.detachNewThread { box.errors = errors.fileHandleForReading.readDataToEndOfFile(); pipes.leave() }
 
         var timedOut = false
         if finished.wait(timeout: .now() + timeout) == .timedOut {
@@ -66,7 +67,7 @@ public enum Command {
                 finished.wait()
             }
         }
-        if pipes.wait(timeout: .now() + 3) == .timedOut { timedOut = true }
+        if pipes.wait(timeout: .now() + 10) == .timedOut { timedOut = true }
         return CommandResult(
             status: process.terminationStatus, output: box.output, errorText: String(decoding: box.errors, as: UTF8.self),
             timedOut: timedOut

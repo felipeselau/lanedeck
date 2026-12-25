@@ -3,15 +3,18 @@ import WorkCore
 
 struct ClaudeCodeProbe: AgentProbe {
     private let claude: URL?
+    private let timeout: TimeInterval
     private let processes: @Sendable (AgentArea) -> [AgentProcess]
     private let isAlive: @Sendable (Int32) -> Bool
 
     init(
         claude: URL? = ClaudeCodeProbe.find(),
+        timeout: TimeInterval = 5,
         processes: @escaping @Sendable (AgentArea) -> [AgentProcess] = { AgentProcess.running(.claudeCode, in: $0) },
         isAlive: @escaping @Sendable (Int32) -> Bool = { ProcessTable.presence(of: $0) != .missing }
     ) {
         self.claude = claude
+        self.timeout = timeout
         self.processes = processes
         self.isAlive = isAlive
     }
@@ -47,7 +50,7 @@ struct ClaudeCodeProbe: AgentProbe {
 
     private func sessions() async -> [ClaudeSession] {
         guard let claude else { return [] }
-        let result = try? await Command.run(claude, ["agents", "--json"], in: FileManager.default.temporaryDirectory, timeout: 5)
+        let result = try? await Command.run(claude, ["agents", "--json"], in: FileManager.default.temporaryDirectory, timeout: timeout)
         guard let result, result.succeeded else { return [] }
         return ClaudeSession.decode(result.output)
     }
