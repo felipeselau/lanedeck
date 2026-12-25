@@ -103,6 +103,7 @@
 "Open this folder in the terminal" = "Open this folder in the terminal";
 "Pull Request #%@" = "Pull Request #%@";
 "Pull request closed without merging" = "Pull request closed without merging";
+"Pull request not checked" = "Pull request not checked";
 "Quit {app}" = "Quit {app}";
 "Ready to merge" = "Ready to merge";
 "Rebase not finished" = "Rebase not finished";

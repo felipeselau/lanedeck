@@ -103,6 +103,7 @@
 "Open this folder in the terminal" = "Abrir esta pasta no terminal";
 "Pull Request #%@" = "Pull Request #%@";
 "Pull request closed without merging" = "Pull request fechado sem merge";
+"Pull request not checked" = "Pull request não verificado";
 "Quit {app}" = "Encerrar {app}";
 "Ready to merge" = "Pronta para merge";
 "Rebase not finished" = "Rebase pela metade";

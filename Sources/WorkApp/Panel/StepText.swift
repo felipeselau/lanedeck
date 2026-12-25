@@ -23,7 +23,7 @@ enum StepText {
         case .waitReview: L("Waiting for review")
         case .finishDraft: L("Draft pull request")
         case .reopenOrDrop: L("Pull request closed without merging")
-        case .openPullRequest: L("No pull request yet")
+        case .openPullRequest: item.remote == nil ? L("Pull request not checked") : L("No pull request yet")
         case .pull(let count): L(count, one: "1 commit to pull", many: "%d commits to pull")
         case .start: L("Nothing committed yet")
         case .chooseBranch: L("Not on a branch")
