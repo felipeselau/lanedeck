@@ -28,6 +28,12 @@ import WorkCore
         #expect(model.items.first?.agentUsage?.estimatedDollars == 4.18)
     }
 
+    @Test func anAgentAboveTheRepositoriesIsListedApart() async {
+        let (model, _) = await make()
+        #expect(model.unattached.map(\.workingDirectory) == ["/Users/you/code"])
+        #expect(model.items.allSatisfy { item in !item.agents.contains { $0.workingDirectory == "/Users/you/code" } })
+    }
+
     @Test func closingStopsTheServerThenRemovesTheFolder() async throws {
         let (model, source) = await make()
         let item = try finished(model)

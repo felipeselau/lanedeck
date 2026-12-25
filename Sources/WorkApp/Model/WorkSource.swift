@@ -9,7 +9,7 @@ protocol WorkSource: Sendable {
     func access() async -> GitHubReader.Access
     func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch]
     func scan(inside directories: [String]) async -> ServerScanner.Reading
-    func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence]
+    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence]
     func usage(ofSession id: String) async -> SessionUsage?
     func reviewClose(of item: WorkItem) async -> CloseReview
     func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome
@@ -39,8 +39,8 @@ struct MacSource: WorkSource {
 
     func scan(inside directories: [String]) async -> ServerScanner.Reading { await scanner.scan(inside: directories) }
 
-    func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence] {
-        await agentReader.agents(inside: directories, thorough: thorough)
+    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] {
+        await agentReader.agents(near: directories, thorough: thorough)
     }
 
     func usage(ofSession id: String) async -> SessionUsage? { nil }

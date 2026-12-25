@@ -43,7 +43,7 @@ struct PanelView: View {
             )
         } else if !model.hasLoaded {
             LoadingRows()
-        } else if model.items.isEmpty {
+        } else if model.items.isEmpty, model.unattached.isEmpty {
             EmptyPage(symbol: "checkmark.circle", title: L("Nothing in progress"), detail: L("Branches with recent work or a folder of their own appear here."))
         } else {
             WorkRows(model: model, actions: actions, now: now)
@@ -113,6 +113,7 @@ private struct WorkRows: View {
                         }
                     }
                 }
+                if !model.unattached.isEmpty { LooseAgents(agents: model.unattached) }
             }
             .padding(.horizontal, 6)
             .padding(.bottom, 8)
@@ -131,6 +132,38 @@ private struct WorkRows: View {
         focus = ids[min(max(index, 0), ids.count - 1)]
         return .handled
     }
+}
+
+private struct LooseAgents: View {
+    let agents: [AgentPresence]
+
+    var body: some View {
+        Text(L("Not Tied to a Branch"))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+            .accessibilityAddTraits(.isHeader)
+        ForEach(Array(agents.enumerated()), id: \.offset) { _, agent in
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: isWaiting(agent) ? StepText.symbol(.answerAgent(agent.kind, .other)) : "sparkles")
+                    .foregroundStyle(isWaiting(agent) ? .orange : .secondary)
+                    .frame(width: 18)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(StepText.presence(agent))
+                    Text((agent.workingDirectory as NSString).abbreviatingWithTildeInPath)
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func isWaiting(_ agent: AgentPresence) -> Bool { if case .waiting = agent.activity { true } else { false } }
 }
 
 private struct PanelFooter: View {

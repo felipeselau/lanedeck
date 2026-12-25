@@ -68,6 +68,7 @@ enum StepText {
             facts.append(L(item.unpushed, one: "1 commit to push", many: "%d commits to push"))
         }
         if let agent = item.agents.first, !mentionsAgent(item.nextStep) { facts.append(presence(agent)) }
+        if let dollars = item.agentUsage?.estimatedDollars { facts.append(self.dollars(dollars)) }
         if let number = item.pullRequest?.number { facts.append("#\(number)") }
         return facts
     }

@@ -31,6 +31,7 @@ final class WorkModel {
 
     let preferences: Preferences
     private(set) var items: [WorkItem] = []
+    private(set) var unattached: [AgentPresence] = []
     private(set) var hasLoaded = false
     private(set) var isRefreshing = false
     private(set) var access: GitHubReader.Access?
@@ -74,6 +75,7 @@ final class WorkModel {
         reading = ServerScanner.Reading(servers: [], tools: [])
         agents = []
         items = []
+        unattached = []
         hasLoaded = false
         await refresh(everything: true)
     }
@@ -93,8 +95,9 @@ final class WorkModel {
     func refreshActivity(thorough: Bool = true) async {
         let run = generation
         let folders = folders
+        let roots = preferences.roots.map { $0.resolvingSymlinksInPath().path }
         async let found = source.scan(inside: folders)
-        async let present = source.agents(inside: folders, thorough: thorough)
+        async let present = source.agents(near: folders + roots, thorough: thorough)
         var (servers, agents) = await (found, present)
         if thorough {
             for index in agents.indices {
@@ -211,6 +214,8 @@ final class WorkModel {
         let ordered = repositories.compactMap { states[$0.id] }
         let fresh = WorkList.items(ordered, remote: remote, servers: reading.servers, agents: agents)
         if fresh != items { items = fresh }
+        let loose = agents.filter { owner(of: $0.workingDirectory) == nil }.sorted { $0.rank < $1.rank }
+        if loose != unattached { unattached = loose }
         if let stopRequest, !reading.servers.contains(where: { $0.identity == stopRequest }) { self.stopRequest = nil }
     }
 

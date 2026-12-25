@@ -44,7 +44,7 @@ final class SampleSource: WorkSource, @unchecked Sendable {
 
     func scan(inside directories: [String]) async -> ServerScanner.Reading { ServerScanner.Reading(servers: servers, tools: tools) }
 
-    func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence] { agents }
+    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] { agents }
 
     func usage(ofSession id: String) async -> SessionUsage? { usage[id] }
 

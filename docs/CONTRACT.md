@@ -46,13 +46,14 @@ public struct ServerStopper: Sendable {
 ## WorkSystem/Agents
 
 ```swift
-public protocol AgentProbe: Sendable { func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence] }
+public protocol AgentProbe: Sendable { func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] }
 public struct AgentReader: Sendable {
     public init(probes: [any AgentProbe]? = nil)        // nil = one probe per agent this Mac can have
-    public func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence]
+    public func agents(near directories: [String], thorough: Bool) async -> [AgentPresence]
 }
 ```
 
+- `near` is inside one of the directories, or a folder above one. A session opened above the repositories belongs to no branch and is listed apart.
 - `ClaudeCodeProbe` runs `claude agents --json`, the documented way to read sessions from outside. It joins the answer with live processes by PID. With `thorough: false` it runs the command only when a `claude` process of this person has its working directory inside one of the directories.
 - Every other agent is only `open`: a process and its working directory. That does not prove work.
 - It never reads an agent's files or conversations, and never installs a hook or changes a setting.

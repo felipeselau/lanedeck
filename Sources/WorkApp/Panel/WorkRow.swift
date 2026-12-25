@@ -23,10 +23,6 @@ struct WorkRow: View {
                     .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, toggle)
-                if let dollars = item.agentUsage?.estimatedDollars {
-                    Text(StepText.dollars(dollars)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        .help(L("An estimate from the API list price, not a bill. With a subscription you are not charged this amount."))
-                }
                 if let server = item.servers.first, let port = server.ports.first { PortButton(server: server, port: port, visit: actions.visit) }
             }
             .padding(.horizontal, 10)
@@ -58,7 +54,7 @@ struct WorkRow: View {
                 }
                 .lineLimit(1)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(StepText.sentence(item)).foregroundStyle(.primary)
+                    Text(StepText.sentence(item)).foregroundStyle(.primary).layoutPriority(1)
                     Text(([""] + StepText.facts(item) + [StepText.age(item.lastActivity, now: now)]).joined(separator: "  ·  "))
                         .foregroundStyle(.secondary)
                 }
@@ -126,7 +122,7 @@ private struct WorkDetail: View {
             if item.agents.count > 1 || item.agents.contains(where: { !StepText.sentence(item).hasPrefix($0.kind.name) }) {
                 ForEach(Array(item.agents.enumerated()), id: \.offset) { Label(StepText.presence($0.element), systemImage: "sparkles") }
             }
-            ForEach(Array(item.agents.filter { $0.session != nil }.enumerated()), id: \.offset) { UsageLine(agent: $0.element) }
+            ForEach(Array(item.agents.filter { $0.session != nil }.filter { $0.usage != nil }.enumerated()), id: \.offset) { UsageLine(agent: $0.element) }
             ForEach(item.servers) { ServerLine(server: $0, model: model, visit: actions.visit) }
             HStack(spacing: 6) {
                 if item.branch.worktree != nil {

@@ -62,6 +62,7 @@ enum SampleWork {
             agents: [
                 agent(.claudeCode, .waiting(.permission), "/Users/you/code/storefront-pix", session: "s1"),
                 agent(.claudeCode, .working, "/Users/you/code/storefront-product", session: "s2"),
+                agent(.claudeCode, .idle, "/Users/you/code"),
                 agent(.codex, .open, "/Users/you/code/orders-api"),
             ],
             reviews: [closing]
