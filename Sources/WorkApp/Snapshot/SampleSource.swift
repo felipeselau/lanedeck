@@ -1,0 +1,69 @@
+import Foundation
+import WorkCore
+import WorkSystem
+
+final class SampleSource: WorkSource, @unchecked Sendable {
+    var hasGit = true
+    var states: [RepositoryState]
+    var remote: [GitHubSlug: [String: RemoteBranch]]
+    var servers: [LocalServer]
+    var tools: [LocalServer] = []
+    var agents: [AgentPresence]
+    var usage: [String: SessionUsage] = [:]
+    var gitHubAccess = GitHubReader.Access.ready
+    var problem: GitHubReader.Problem?
+    var reviews: [CloseReview]
+    var stopOutcome = ServerStopper.Outcome.stopped
+    var closeOutcome = WorktreeCloser.Outcome.closed
+    private(set) var log: [String] = []
+
+    init(
+        states: [RepositoryState] = [], remote: [GitHubSlug: [String: RemoteBranch]] = [:], servers: [LocalServer] = [],
+        agents: [AgentPresence] = [], reviews: [CloseReview] = []
+    ) {
+        self.states = states
+        self.remote = remote
+        self.servers = servers
+        self.agents = agents
+        self.reviews = reviews
+    }
+
+    func repositories(in roots: [URL]) async -> [Repository] { states.map(\.repository) }
+
+    func state(of repository: Repository) async throws -> RepositoryState {
+        guard let found = states.first(where: { $0.repository == repository }) else { throw CocoaError(.fileNoSuchFile) }
+        return found
+    }
+
+    func access() async -> GitHubReader.Access { gitHubAccess }
+
+    func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch] {
+        if let problem { throw problem }
+        return remote[repository] ?? [:]
+    }
+
+    func scan(inside directories: [String]) async -> ServerScanner.Reading { ServerScanner.Reading(servers: servers, tools: tools) }
+
+    func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence] { agents }
+
+    func usage(ofSession id: String) async -> SessionUsage? { usage[id] }
+
+    func reviewClose(of item: WorkItem) async -> CloseReview {
+        log.append("review")
+        guard reviews.count > 1 else {
+            return reviews.first ?? CloseReview(path: "", branch: nil, head: "", blockers: [.changedOnDisk], ignored: [])
+        }
+        return reviews.removeFirst()
+    }
+
+    func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome {
+        log.append("close")
+        return closeOutcome
+    }
+
+    func stop(_ server: LocalServer, force: Bool) async -> ServerStopper.Outcome {
+        log.append(force ? "force \(server.name)" : "stop \(server.name)")
+        if stopOutcome == .stopped { servers.removeAll { $0.identity == server.identity } }
+        return stopOutcome
+    }
+}

@@ -1,0 +1,63 @@
+import Foundation
+import WorkCore
+import WorkSystem
+
+protocol WorkSource: Sendable {
+    var hasGit: Bool { get }
+    func repositories(in roots: [URL]) async -> [Repository]
+    func state(of repository: Repository) async throws -> RepositoryState
+    func access() async -> GitHubReader.Access
+    func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch]
+    func scan(inside directories: [String]) async -> ServerScanner.Reading
+    func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence]
+    func usage(ofSession id: String) async -> SessionUsage?
+    func reviewClose(of item: WorkItem) async -> CloseReview
+    func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome
+    func stop(_ server: LocalServer, force: Bool) async -> ServerStopper.Outcome
+}
+
+struct MacSource: WorkSource {
+    private let git = GitReader()
+    private let github = GitHubReader()
+    private let scanner = ServerScanner()
+    private let agentReader = AgentReader()
+
+    var hasGit: Bool { git != nil }
+
+    func repositories(in roots: [URL]) async -> [Repository] { await git?.repositories(in: roots) ?? [] }
+
+    func state(of repository: Repository) async throws -> RepositoryState {
+        guard let git else { throw CocoaError(.executableNotLoadable) }
+        return try await git.state(of: repository)
+    }
+
+    func access() async -> GitHubReader.Access { await github.access() }
+
+    func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch] {
+        try await github.branches(names, in: repository)
+    }
+
+    func scan(inside directories: [String]) async -> ServerScanner.Reading { await scanner.scan(inside: directories) }
+
+    func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence] {
+        await agentReader.agents(inside: directories, thorough: thorough)
+    }
+
+    func usage(ofSession id: String) async -> SessionUsage? { nil }
+
+    func reviewClose(of item: WorkItem) async -> CloseReview {
+        guard let git else {
+            return CloseReview(path: "", branch: nil, head: "", blockers: [.changedOnDisk], ignored: [])
+        }
+        return await git.reviewClose(of: item)
+    }
+
+    func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome {
+        guard let git else { return .refused(review) }
+        return await WorktreeCloser(reader: git).close(item, confirmed: review)
+    }
+
+    func stop(_ server: LocalServer, force: Bool) async -> ServerStopper.Outcome {
+        await ServerStopper().stop(server, force: force)
+    }
+}
