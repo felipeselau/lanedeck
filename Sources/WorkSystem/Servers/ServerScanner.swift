@@ -6,6 +6,11 @@ public actor ServerScanner {
     public struct Reading: Sendable {
         public var servers: [LocalServer]
         public var tools: [LocalServer]
+
+        public init(servers: [LocalServer] = [], tools: [LocalServer] = []) {
+            self.servers = servers
+            self.tools = tools
+        }
     }
 
     private struct Measurement {
@@ -20,8 +25,8 @@ public actor ServerScanner {
     public init() {}
 
     public func scan(inside directories: [String]) -> Reading {
-        let folders = directories.map(Folder.init)
-        var reading = Reading(servers: [], tools: [])
+        let folders = directories.map(WatchedFolder.init)
+        var reading = Reading()
         let pids = ProcessTable.ownPIDs()
         for pid in pids {
             guard let process = ListeningProcess(pid: pid, where: { path in folders.contains { $0.contains(path) } }),
@@ -47,21 +52,4 @@ public actor ServerScanner {
         measurements[identity] = Measurement(moment: now, cpuNanoseconds: effort.cpuNanoseconds, percentage: percentage)
         return percentage
     }
-}
-
-private struct Folder {
-    private let path: String
-    private let prefix: String
-
-    init(_ given: String) {
-        if let real = realpath(given, nil) {
-            path = String(cString: real)
-            free(real)
-        } else {
-            path = given
-        }
-        prefix = path.hasSuffix("/") ? path : path + "/"
-    }
-
-    func contains(_ other: String) -> Bool { other == path || other.hasPrefix(prefix) }
 }
