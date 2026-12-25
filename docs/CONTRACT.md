@@ -1,0 +1,63 @@
+# Interfaces between modules
+
+`WorkCore` holds values and decisions, with no I/O. `WorkSystem` reads the Mac and acts on it. `WorkApp` is the interface.
+The types in `Sources/WorkCore/{Model,CloseReview}.swift` are fixed. All paths are absolute, with symlinks resolved.
+
+## WorkSystem/Git
+
+```swift
+public struct GitReader: Sendable {
+    public init?(git: URL? = nil)              // nil when no usable Git is installed; never triggers the "install developer tools" dialog
+    public func repositories(in roots: [URL]) async -> [Repository]
+    public func state(of repository: Repository) async throws -> RepositoryState
+    public func reviewClose(of item: WorkItem) async -> CloseReview      // always fresh, read only
+}
+public struct WorktreeCloser: Sendable {
+    public init(reader: GitReader)
+    public enum Outcome: Equatable, Sendable { case closed, refused(CloseReview), failed(String) }
+    public func close(_ item: WorkItem, confirmed review: CloseReview) async -> Outcome
+}
+```
+
+- `state` lists every branch that has a worktree (detached ones too, with `name == nil`), and local branches without one that are not integrated and had a commit in the last 30 days. It includes the default branch only when it has a worktree.
+- `integration` here is what Git alone can prove against the REMOTE default branch. `unstarted` when the branch head is in the default branch and the reflog shows no commit made on it.
+- `unpushed`: against the upstream; with no upstream, or one that is gone, commits that are on no remote-tracking branch. With no remote at all, 0 (`hasRemote` tells).
+- `reviewClose` accepts a merged pull request (from `item.remote`) as proof of integration and of push only when its base is the default branch and its `head` equals the head just read.
+- `close` reviews again and refuses if anything in the review differs from `confirmed`, then runs `git worktree remove` without `--force`.
+
+## WorkSystem/Servers
+
+```swift
+public actor ServerScanner {
+    public init()
+    public struct Reading: Sendable { public var servers: [LocalServer]; public var tools: [LocalServer] }
+    public func scan(inside directories: [String]) -> Reading      // cpu is nil on the first reading of a process
+}
+public struct ServerStopper: Sendable {
+    public init()
+    public enum Outcome: Equatable, Sendable { case stopped, stillRunning, changed, notAllowed }
+    public func stop(_ server: LocalServer, force: Bool = false, patience: TimeInterval = 5) async -> Outcome
+}
+```
+
+- `changed`: PID, start time, command, working directory or port no longer match, so nothing was signalled.
+- `force` sends SIGKILL, after the same check. The interface offers it only after `stillRunning`, with its own confirmation.
+
+## WorkSystem/GitHub
+
+```swift
+public struct GitHubReader: Sendable {
+    public init(gh: URL? = nil)
+    public enum Access: Equatable, Sendable { case ready, notInstalled, signedOut }
+    public func access() async -> Access
+    public enum Problem: Error, Equatable, Sendable { case notInstalled, signedOut, noAccess, offline, rateLimited, other(String) }
+    public func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch]
+}
+```
+
+## WorkCore decisions
+
+```swift
+public enum WorkList { public static func items(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer]) -> [WorkItem] }
+extension WorkItem { public var nextStep: NextStep; public var section: WorkSection }
+```
