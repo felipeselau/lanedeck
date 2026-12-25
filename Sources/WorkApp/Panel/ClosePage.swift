@@ -73,6 +73,9 @@ struct ClosePage: View {
             if !request.tools.isEmpty {
                 Fact(symbol: "exclamationmark.triangle", title: L("Still open in this folder"), detail: names(request.tools))
             }
+            if !request.agentsAbove.isEmpty {
+                Fact(symbol: "exclamationmark.triangle", title: L("An agent is open in a folder above"), detail: L("It may be working here: %@", agentsAbove))
+            }
             Fact(symbol: "arrow.triangle.branch", title: L("Keeps the branch and its commits"), detail: L("They stay in the repository."))
         }
     }
@@ -103,6 +106,10 @@ struct ClosePage: View {
             .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .padding(.leading, 26)
         }
+    }
+
+    private var agentsAbove: String {
+        request.agentsAbove.map { "\($0.kind.name), \(($0.workingDirectory as NSString).abbreviatingWithTildeInPath)" }.joined(separator: "; ")
     }
 
     private func names(_ tools: [LocalServer]) -> String { Set(tools.map(\.name)).sorted().joined(separator: ", ") }

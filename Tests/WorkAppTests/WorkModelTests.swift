@@ -34,6 +34,35 @@ import WorkCore
         #expect(model.items.allSatisfy { item in !item.agents.contains { $0.workingDirectory == "/Users/you/code" } })
     }
 
+    @Test func closingWarnsAboutAnAgentInAFolderAbove() async throws {
+        let (model, _) = await make()
+        await model.askToClose(try finished(model))
+        guard case .close(let request) = model.page else { Issue.record("no close page"); return }
+        #expect(request.agentsAbove.map(\.workingDirectory) == ["/Users/you/code"])
+        #expect(request.review.isAllowed)
+    }
+
+    @Test func aSlowRepositoryDoesNotHoldBackTheOthers() async throws {
+        let preferences = Preferences(store: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        preferences.addRoots([URL(fileURLWithPath: "/Users/you/code")])
+        let source = SampleWork.source()
+        let (gate, release) = AsyncStream.makeStream(of: Void.self)
+        source.beforeState = { repository in
+            guard repository.name == "orders-api" else { return }
+            for await _ in gate {}
+        }
+        let model = WorkModel(source: source, preferences: preferences)
+        let loading = Task { await model.refresh(everything: true) }
+        for _ in 0..<500 where model.items.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!model.items.isEmpty)
+        #expect(model.items.allSatisfy { $0.repository.name == "storefront" })
+        #expect(!model.hasLoaded)
+        release.finish()
+        await loading.value
+        #expect(model.items.contains { $0.repository.name == "orders-api" })
+        #expect(model.hasLoaded)
+    }
+
     @Test func closingStopsTheServerThenRemovesTheFolder() async throws {
         let (model, source) = await make()
         let item = try finished(model)

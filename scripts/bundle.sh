@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 source identity.env
-app="dist/$APP_NAME.app"
+app="${APP_OUTPUT:-dist}/$APP_NAME.app"
 build=.build-release
 
 swift build -c release --scratch-path "$build" --product WorkApp

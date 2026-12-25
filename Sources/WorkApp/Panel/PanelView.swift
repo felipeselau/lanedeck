@@ -41,7 +41,7 @@ struct PanelView: View {
                 detail: L("Choose the folder that holds your repositories. {app} changes nothing in them without asking you."),
                 button: L("Choose Folder…"), action: actions.chooseFolder
             )
-        } else if !model.hasLoaded {
+        } else if !model.hasLoaded, model.items.isEmpty {
             LoadingRows()
         } else if model.items.isEmpty, model.unattached.isEmpty {
             EmptyPage(symbol: "checkmark.circle", title: L("Nothing in progress"), detail: L("Branches with recent work or a folder of their own appear here."))
@@ -60,7 +60,7 @@ private struct PanelHeader: View {
         HStack(spacing: 8) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
             Spacer()
-            if model.isRefreshing, model.hasLoaded { ProgressView().controlSize(.mini).accessibilityLabel(L("Refreshing")) }
+            if model.isRefreshing, model.hasLoaded || !model.items.isEmpty { ProgressView().controlSize(.mini).accessibilityLabel(L("Refreshing")) }
             Menu {
                 Button(L("Refresh")) { Task { await model.refresh(everything: true) } }.keyboardShortcut("r")
                 Button(L("Settings…"), action: actions.settings).keyboardShortcut(",")
@@ -82,7 +82,7 @@ private struct PanelHeader: View {
     }
 
     private var title: String {
-        guard model.hasLoaded, !model.items.isEmpty else { return AppIdentity.name }
+        guard !model.items.isEmpty else { return AppIdentity.name }
         let count = model.attentionCount
         return count == 0 ? L("Nothing needs you now") : L(count, one: "1 branch needs you", many: "%d branches need you")
     }
@@ -153,8 +153,11 @@ private struct LooseAgents: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(StepText.presence(agent))
-                    Text((agent.workingDirectory as NSString).abbreviatingWithTildeInPath)
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    HStack(spacing: 0) {
+                        Text((agent.workingDirectory as NSString).abbreviatingWithTildeInPath).truncationMode(.middle)
+                        if let dollars = agent.usage?.estimatedDollars { Text("  ·  " + StepText.dollars(dollars)).layoutPriority(1) }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             .padding(.horizontal, 10)

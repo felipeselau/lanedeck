@@ -30,6 +30,8 @@ public struct GitHubReader: Sendable {
             + path.split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
     }
 
+    public var isInstalled: Bool { locate() != nil }
+
     public func access() async -> Access {
         guard let result = try? await run(["auth", "status", "--hostname", "github.com"]) else { return .notInstalled }
         return result.succeeded || result.timedOut ? .ready : .signedOut

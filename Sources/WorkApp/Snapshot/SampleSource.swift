@@ -15,6 +15,7 @@ final class SampleSource: WorkSource, @unchecked Sendable {
     var reviews: [CloseReview]
     var stopOutcome = ServerStopper.Outcome.stopped
     var closeOutcome = WorktreeCloser.Outcome.closed
+    var beforeState: (@Sendable (Repository) async -> Void)?
     private(set) var log: [String] = []
 
     init(
@@ -31,6 +32,7 @@ final class SampleSource: WorkSource, @unchecked Sendable {
     func repositories(in roots: [URL]) async -> [Repository] { states.map(\.repository) }
 
     func state(of repository: Repository) async throws -> RepositoryState {
+        await beforeState?(repository)
         guard let found = states.first(where: { $0.repository == repository }) else { throw CocoaError(.fileNoSuchFile) }
         return found
     }

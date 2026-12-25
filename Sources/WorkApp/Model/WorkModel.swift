@@ -16,6 +16,7 @@ final class WorkModel {
         var item: WorkItem
         var review: CloseReview
         var tools: [LocalServer] = []
+        var agentsAbove: [AgentPresence] = []
         var wasUpdated = false
         var isWorking = false
     }
@@ -96,16 +97,22 @@ final class WorkModel {
         let run = generation
         let folders = folders
         let roots = preferences.roots.map { $0.resolvingSymlinksInPath().path }
-        async let found = source.scan(inside: folders)
         async let present = source.agents(near: folders + roots, thorough: thorough)
-        var (servers, agents) = await (found, present)
-        if thorough {
-            for index in agents.indices {
-                if let session = agents[index].session { agents[index].usage = await source.usage(ofSession: session) }
-            }
-        }
+        let servers = await source.scan(inside: folders)
         guard run == generation else { return }
         reading = servers
+        rebuild()
+        var agents = await present
+        guard run == generation else { return }
+        let known = Dictionary(self.agents.compactMap { agent in agent.session.map { ($0, agent.usage) } }) { $1 }
+        for index in agents.indices { agents[index].usage = agents[index].session.flatMap { known[$0] ?? nil } }
+        self.agents = agents
+        rebuild()
+        guard thorough else { return }
+        for index in agents.indices {
+            if let session = agents[index].session { agents[index].usage = await source.usage(ofSession: session) }
+        }
+        guard run == generation else { return }
         self.agents = agents
         rebuild()
     }
@@ -142,14 +149,13 @@ final class WorkModel {
             guard run == generation else { return }
             localAt = now
         }
-        await refreshActivity()
-        guard run == generation else { return }
         hasLoaded = true
+        async let activity: Void = refreshActivity()
         if everything || now.timeIntervalSince(remoteAt) > (isWaitingForChecks ? 30 : 90) {
             await loadRemote(run)
-            guard run == generation else { return }
-            remoteAt = now
+            if run == generation { remoteAt = now }
         }
+        await activity
     }
 
     private func loadStates(_ run: Int) async {
@@ -162,6 +168,9 @@ final class WorkModel {
             }
             for await (repository, state) in group {
                 if let state { found[repository.id] = state } else { failed.append(repository) }
+                guard !hasLoaded, run == generation else { continue }
+                states = found
+                rebuild()
             }
         }
         guard run == generation else { return }
@@ -203,6 +212,7 @@ final class WorkModel {
                     problems[slug] = problem
                     if problem == .noAccess || problem == .signedOut { remote[slug] = nil }
                 }
+                rebuild()
             }
         }
         guard run == generation else { return }
@@ -254,14 +264,18 @@ final class WorkModel {
 
     private func makeRequest(for item: WorkItem, wasUpdated: Bool = false) async -> CloseRequest {
         var review = await source.reviewClose(of: item)
-        await refreshActivity()
-        var fresh = item
         let path = item.branch.worktree?.path ?? ""
+        let near = folders + preferences.roots.map { $0.resolvingSymlinksInPath().path }
+        async let present = source.agents(near: near, thorough: true)
+        let reading = await source.scan(inside: folders)
+        let agents = await present
+        var fresh = item
         fresh.servers = reading.servers.filter { owner(of: $0.workingDirectory) == path }
         fresh.agents = agents.filter { owner(of: $0.workingDirectory) == path }
         for kind in AgentKind.allCases where fresh.agents.contains(where: { $0.kind == kind }) { review.blockers.append(.agentInUse(kind)) }
         let tools = reading.tools.filter { owner(of: $0.workingDirectory) == path }
-        return CloseRequest(item: fresh, review: review, tools: tools, wasUpdated: wasUpdated)
+        let above = agents.filter { $0.workingDirectory != path && WorkList.contains(path, in: $0.workingDirectory) }
+        return CloseRequest(item: fresh, review: review, tools: tools, agentsAbove: above, wasUpdated: wasUpdated)
     }
 
     private func owner(of directory: String) -> String? {
@@ -310,6 +324,7 @@ final class WorkModel {
         left.review.path == right.review.path && left.review.branch == right.review.branch && left.review.head == right.review.head
             && left.review.blockers == right.review.blockers && left.review.ignored.map(\.path) == right.review.ignored.map(\.path)
             && Set(left.item.servers.map(\.identity)) == Set(right.item.servers.map(\.identity))
+            && Set(left.agentsAbove.map(\.workingDirectory)).isSubset(of: right.agentsAbove.map(\.workingDirectory))
     }
 
     func cancelClose() {

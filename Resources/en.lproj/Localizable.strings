@@ -31,6 +31,7 @@
 "A merge or rebase is not finished." = "A merge or rebase is not finished.";
 "Add Folder…" = "Add Folder…";
 "Allow it in System Settings, under Login Items." = "Allow it in System Settings, under Login Items.";
+"An agent is open in a folder above" = "An agent is open in a folder above";
 "An estimate from the API list price, not a bill. With a subscription you are not charged this amount." = "An estimate from the API list price, not a bill. With a subscription you are not charged this amount.";
 "Back" = "Back";
 "Bisect not finished" = "Bisect not finished";
@@ -75,6 +76,7 @@
 "Input %@" = "Input %@";
 "Install Apple's Command Line Tools or Homebrew's Git, then open {app} again." = "Install Apple's Command Line Tools or Homebrew's Git, then open {app} again.";
 "Install GitHub's gh tool to see pull requests and checks." = "Install GitHub's gh tool to see pull requests and checks.";
+"It may be working here: %@" = "It may be working here: %@";
 "Keeps the branch and its commits" = "Keeps the branch and its commits";
 "Leave It Running" = "Leave It Running";
 "Looking for branches" = "Looking for branches";

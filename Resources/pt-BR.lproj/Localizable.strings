@@ -31,6 +31,7 @@
 "A merge or rebase is not finished." = "Há um merge ou rebase pela metade.";
 "Add Folder…" = "Adicionar Pasta…";
 "Allow it in System Settings, under Login Items." = "Permita nos Ajustes do Sistema, em Itens de Início.";
+"An agent is open in a folder above" = "Há um agente aberto numa pasta acima";
 "An estimate from the API list price, not a bill. With a subscription you are not charged this amount." = "Estimativa pelo preço de lista da API, não é uma cobrança. Quem usa assinatura não paga este valor.";
 "Back" = "Voltar";
 "Bisect not finished" = "Bisect pela metade";
@@ -75,6 +76,7 @@
 "Input %@" = "Entrada %@";
 "Install Apple's Command Line Tools or Homebrew's Git, then open {app} again." = "Instale as Command Line Tools da Apple ou o Git do Homebrew e abra o {app} de novo.";
 "Install GitHub's gh tool to see pull requests and checks." = "Instale o gh, do GitHub, para ver pull requests e CI.";
+"It may be working here: %@" = "Ele pode estar trabalhando aqui: %@";
 "Keeps the branch and its commits" = "Mantém a branch e os commits";
 "Leave It Running" = "Deixar Rodando";
 "Looking for branches" = "Procurando branches";

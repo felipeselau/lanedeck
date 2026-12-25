@@ -21,6 +21,7 @@ struct MacSource: WorkSource {
     private let github = GitHubReader()
     private let scanner = ServerScanner()
     private let agentReader = AgentReader()
+    private let usageReader = ClaudeUsageReader()
 
     var hasGit: Bool { git != nil }
 
@@ -31,7 +32,7 @@ struct MacSource: WorkSource {
         return try await git.state(of: repository)
     }
 
-    func access() async -> GitHubReader.Access { await github.access() }
+    func access() async -> GitHubReader.Access { github.isInstalled ? .ready : .notInstalled }
 
     func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch] {
         try await github.branches(names, in: repository)
@@ -43,7 +44,7 @@ struct MacSource: WorkSource {
         await agentReader.agents(near: directories, thorough: thorough)
     }
 
-    func usage(ofSession id: String) async -> SessionUsage? { nil }
+    func usage(ofSession id: String) async -> SessionUsage? { await usageReader.usage(ofSession: id) }
 
     func reviewClose(of item: WorkItem) async -> CloseReview {
         guard let git else {
