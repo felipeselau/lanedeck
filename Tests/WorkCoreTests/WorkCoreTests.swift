@@ -113,6 +113,57 @@ private func server(_ directory: String, port: Int = 3000) -> LocalServer {
     }
 }
 
+@Suite struct AgentTests {
+    private func agent(_ activity: AgentActivity, _ kind: AgentKind = .claudeCode, in path: String = "/code/shop-login") -> AgentPresence {
+        AgentPresence(kind: kind, activity: activity, workingDirectory: path)
+    }
+
+    private func items(_ branches: [BranchState], _ agents: [AgentPresence]) -> [WorkItem] {
+        let state = RepositoryState(repository: repository, defaultBranch: "main", hasRemote: true, github: slug, branches: branches)
+        return WorkList.items([state], remote: [slug: ["broken": RemoteBranch(checks: .failed(["test"]))]], servers: [], agents: agents)
+    }
+
+    @Test func waitingAgentComesBeforeEverythingElse() {
+        let found = items([
+            branch("broken") { $0.lastCommit = date(9); $0.worktree = folder("/a") },
+            branch("asks") { $0.worktree = folder("/b") },
+        ], [agent(.waiting(.permission), in: "/b/src")])
+        #expect(found.map(\.branch.name) == ["asks", "broken"])
+        #expect(found[0].nextStep == .answerAgent(.claudeCode, .permission))
+        #expect(found[0].section == .attention)
+    }
+
+    @Test func workingAgentReplacesTheLocalStepButNotAFailure() {
+        let found = items([
+            branch("a") { $0.worktree = folder("/a"); $0.worktree?.changed = 2 }, branch("broken") { $0.worktree = folder("/b") },
+        ], [agent(.working, in: "/a"), agent(.working, in: "/b")])
+        #expect(found.first { $0.branch.name == "a" }?.nextStep == .agentWorking(.claudeCode))
+        #expect(found.first { $0.branch.name == "broken" }?.nextStep == .fixChecks(["test"]))
+    }
+
+    @Test(arguments: [AgentActivity.working, .waiting(.input), .idle, .open])
+    func folderWithAnAgentIsNeverClosable(_ activity: AgentActivity) {
+        let found = items([branch { $0.integration = .integrated }], [agent(activity)])
+        #expect(found.count == 1)
+        #expect(found[0].section != .closable)
+        #expect(found[0].nextStep != .close)
+    }
+
+    @Test func cleanDefaultBranchAppearsWhileAnAgentIsThere() {
+        let main = branch("main") { $0.isDefault = true; $0.worktree = folder("/code/shop", main: true) }
+        #expect(items([main], []).isEmpty)
+        #expect(items([main], [agent(.idle, in: "/code/shop")]).count == 1)
+    }
+
+    @Test func presenceAloneIsNotShownAsWork() {
+        #expect(items([branch()], [agent(.open, .codex)])[0].nextStep == .openPullRequest)
+    }
+
+    @Test func agentAboveTheRepositoriesBelongsToNoBranch() {
+        #expect(items([branch()], [agent(.working, in: "/code")])[0].agents.isEmpty)
+    }
+}
+
 @Suite struct WorkListTests {
     private func state(_ branches: [BranchState]) -> RepositoryState {
         RepositoryState(repository: repository, defaultBranch: "main", hasRemote: true, github: slug, branches: branches)

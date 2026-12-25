@@ -1,6 +1,9 @@
 import Foundation
 
 public enum NextStep: Equatable, Sendable {
+    case answerAgent(AgentKind, AgentActivity.Reason)
+    case agentWorking(AgentKind)
+    case endAgent(AgentKind)
     case resolveConflicts(Int)
     case finishOperation(WorktreeState.Operation)
     case fixChecks([String])
@@ -31,6 +34,17 @@ public enum WorkSection: Int, CaseIterable, Comparable, Sendable {
     public static func < (left: Self, right: Self) -> Bool { left.rawValue < right.rawValue }
 }
 
+extension NextStep {
+    var isLocalWork: Bool {
+        switch self {
+        case .commit, .push, .openPullRequest, .start, .chooseBranch, .addRemote, .nothing, .switchBack: true
+        default: false
+        }
+    }
+
+    var isAgentWaiting: Bool { if case .answerAgent = self { true } else { false } }
+}
+
 extension WorkItem {
     public var pullRequest: PullRequest? {
         guard let found = remote?.pullRequest else { return nil }
@@ -49,6 +63,14 @@ extension WorkItem {
     public var lastActivity: Date { max(branch.lastCommit, branch.worktree?.lastEdit ?? .distantPast) }
 
     public var nextStep: NextStep {
+        for agent in agents { if case .waiting(let reason) = agent.activity { return .answerAgent(agent.kind, reason) } }
+        let step = branchStep
+        if step == .close, let agent = agents.first { return agent.activity == .working ? .agentWorking(agent.kind) : .endAgent(agent.kind) }
+        if let agent = agents.first(where: { $0.activity == .working }), step.isLocalWork { return .agentWorking(agent.kind) }
+        return step
+    }
+
+    private var branchStep: NextStep {
         let folder = branch.worktree
         if let folder, folder.conflicted > 0 { return .resolveConflicts(folder.conflicted) }
         if let operation = folder?.operation { return .finishOperation(operation) }
@@ -83,7 +105,7 @@ extension WorkItem {
 
     public var section: WorkSection {
         switch nextStep {
-        case .resolveConflicts, .finishOperation, .fixChecks, .answerReview, .updateBranch, .merge: .attention
+        case .answerAgent, .resolveConflicts, .finishOperation, .fixChecks, .answerReview, .updateBranch, .merge: .attention
         case .close: .closable
         default: .progress
         }

@@ -43,6 +43,20 @@ public struct ServerStopper: Sendable {
 - `changed`: PID, start time, command, working directory or port no longer match, so nothing was signalled.
 - `force` sends SIGKILL, after the same check. The interface offers it only after `stillRunning`, with its own confirmation.
 
+## WorkSystem/Agents
+
+```swift
+public protocol AgentProbe: Sendable { func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence] }
+public struct AgentReader: Sendable {
+    public init(probes: [any AgentProbe]? = nil)        // nil = one probe per agent this Mac can have
+    public func agents(inside directories: [String], thorough: Bool) async -> [AgentPresence]
+}
+```
+
+- `ClaudeCodeProbe` runs `claude agents --json`, the documented way to read sessions from outside. It joins the answer with live processes by PID. With `thorough: false` it runs the command only when a `claude` process of this person has its working directory inside one of the directories.
+- Every other agent is only `open`: a process and its working directory. That does not prove work.
+- It never reads an agent's files or conversations, and never installs a hook or changes a setting.
+
 ## WorkSystem/GitHub
 
 ```swift
@@ -58,6 +72,6 @@ public struct GitHubReader: Sendable {
 ## WorkCore decisions
 
 ```swift
-public enum WorkList { public static func items(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer]) -> [WorkItem] }
+public enum WorkList { public static func items(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer], agents: [AgentPresence]) -> [WorkItem] }
 extension WorkItem { public var nextStep: NextStep; public var section: WorkSection }
 ```
