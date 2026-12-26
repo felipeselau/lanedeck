@@ -89,6 +89,21 @@ final class ServerSandbox: @unchecked Sendable {
         return try start("/usr/bin/perl", as: title, [file.path] + ports.map(String.init), in: directory)
     }
 
+    func processorSeconds(of process: Process) throws -> Double {
+        let output = Pipe()
+        let reader = Process()
+        reader.executableURL = URL(fileURLWithPath: "/bin/ps")
+        reader.arguments = ["-o", "time=", "-p", String(process.processIdentifier)]
+        reader.environment = ["LC_ALL": "C"]
+        reader.standardOutput = output
+        try reader.run()
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        reader.waitUntilExit()
+        let parts = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ":").map { Double($0) }
+        guard !parts.isEmpty, !parts.contains(nil) else { throw SandboxProblem(reason: "ps gave no processor time") }
+        return parts.reduce(0) { $0 * 60 + ($1 ?? 0) }
+    }
+
     func found(_ process: Process, inside directory: URL, by scanner: ServerScanner = ServerScanner()) async throws -> LocalServer {
         for _ in 0..<200 {
             let reading = await scanner.scan(inside: [directory.path])

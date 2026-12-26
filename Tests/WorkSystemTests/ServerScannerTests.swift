@@ -89,16 +89,37 @@ import WorkCore
             return (first.usage.cpu, second.usage.cpu)
         }
 
+        func sample() throws -> (effort: Double, moment: ContinuousClock.Instant) {
+            (try sandbox.processorSeconds(of: busy), .now)
+        }
+        func seconds(_ start: ContinuousClock.Instant, _ end: ContinuousClock.Instant) -> Double {
+            (end - start) / .seconds(1)
+        }
+
+        let start = try sample()
         let first = try await read()
         #expect(first.busy == nil && first.idle == nil)
         let tooSoon = try await read()
-        #expect(tooSoon.busy == nil)
+        let started = try sample()
+        if seconds(start.moment, started.moment) < 0.5 { #expect(tooSoon.busy == nil) }
 
-        try await Task.sleep(for: .seconds(1.5))
+        for _ in 0..<200 {
+            let current = try sample()
+            if current.effort - started.effort > 0.5, seconds(started.moment, current.moment) > 1.5 { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        let end = try sample()
+        try #require(end.effort - started.effort > 0.5)
         let second = try await read()
+        let ended = try sample()
         let load = try #require(second.busy)
-        #expect(load > 40 && load < 110)
+        let least = (end.effort - started.effort) / seconds(start.moment, ended.moment) * 100
+        let most = (ended.effort - start.effort) / seconds(started.moment, end.moment) * 100
+        #expect(load > least - 2 && load < most + 2)
         #expect(try #require(second.idle) < 5)
-        #expect(try await read().busy == load)
+
+        let repeated = try await read()
+        if seconds(end.moment, .now) < 0.5 { #expect(repeated.busy == load) }
     }
 }
