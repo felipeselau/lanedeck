@@ -39,6 +39,11 @@ final class Preferences {
         terminal = store.string(forKey: "terminal")
     }
 
+    var hasOpened: Bool {
+        get { store.bool(forKey: "hasOpened") }
+        set { store.set(newValue, forKey: "hasOpened") }
+    }
+
     var known: [String] {
         get { store.stringArray(forKey: "repositories") ?? [] }
         set { if newValue != known { store.set(newValue, forKey: "repositories") } }

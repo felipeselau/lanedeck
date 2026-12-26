@@ -22,7 +22,7 @@ struct RepositoriesTab: View {
                     }
                     if !model.groups.isEmpty, offersPersonalFolders { PersonalFoldersOffer(model: model, include: actions.includePersonalFolders) }
                 }
-                .arrowKeys(over: stops, focus: $focus)
+                .listKeys(over: stops, focus: $focus, actions: rowActions)
                 .onKeyPress(.leftArrow) { setOpen(false) }
                 .onKeyPress(.rightArrow) { setOpen(true) }
                 .onReveal(model, reader: reader, focus: $focus)
@@ -36,7 +36,7 @@ struct RepositoriesTab: View {
 
     @ViewBuilder
     private func section(_ group: RepositoryGroup) -> some View {
-        RepositoryHeader(group: group, model: model, focus: $focus).id(group.id)
+        RepositoryHeader(group: group, model: model, actions: RowActions(model: model, actions: actions).of(group), focus: $focus).id(group.id)
         if model.isOpen(group) {
             ForEach(group.current + group.quiet) { WorkRow(item: $0, model: model, actions: actions, now: now, focus: $focus) }
             if !group.inactive.isEmpty {
@@ -86,6 +86,13 @@ struct RepositoriesTab: View {
         }
     }
 
+    private func rowActions(_ id: AnyHashable) -> [RowAction] {
+        let rows = RowActions(model: model, actions: actions)
+        if let item = model.items.first(where: { AnyHashable($0.id) == id }) { return rows.of(item) }
+        if let agent = model.agentRows.first(where: { AnyHashable($0.value.rowID) == id }) { return rows.of(agent) }
+        return model.groups.first { AnyHashable($0.id) == id }.map(rows.of) ?? []
+    }
+
     private var visible: [RepositoryGroup] { model.shown + (model.showsOthers ? model.others : []) }
 
     private func setOpen(_ isOpen: Bool) -> KeyPress.Result {
@@ -130,9 +137,14 @@ private struct AttentionBlock: View {
             ForEach(model.looseWaiting, id: \.rowID) { agent in
                 PanelRow(
                     title: (agent.workingDirectory as NSString).lastPathComponent, line: StepText.presence(agent), isExpanded: false,
-                    focus: focus, id: agent.rowID, toggle: { model.reveal(agent) }
+                    focus: focus, id: agent.rowID, actions: RowActions(model: model, actions: actions).of(.init(value: agent)),
+                    toggle: { model.reveal(agent) }
                 ) {
-                    Button(L("See")) { model.reveal(agent) }.controlSize(.small).accessibilityHidden(true)
+                    if case .app = agent.host {
+                        AgentPlace(agent: agent, model: model)
+                    } else {
+                        Button(L("See")) { model.reveal(agent) }.controlSize(.small).accessibilityHidden(true)
+                    }
                 } detail: {
                     EmptyView()
                 }
@@ -166,7 +178,7 @@ private struct PeriodRow: View {
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .fixedSize()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quiet)
             .help(L("Show repositories with activity in this period"))
             .accessibilityLabel(L("Activity"))
             .accessibilityValue(StepText.period(model.period))
@@ -174,7 +186,7 @@ private struct PeriodRow: View {
             if !model.others.isEmpty {
                 Button(action: model.toggleOthers) {
                     HStack(spacing: 4) {
-                        Text(StepText.others(model.others)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(StepText.others(model.others)).font(.subheadline).foregroundStyle(.quiet).lineLimit(1)
                         Chevron(isOpen: model.showsOthers)
                     }
                     .contentShape(Rectangle())
@@ -200,7 +212,7 @@ private struct NothingInPeriod: View {
             Text(L("Nothing in this period")).fontWeight(.medium)
             Text(L("No repository had activity in the period “%@”.", StepText.period(period)))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
@@ -220,7 +232,7 @@ private struct InactiveHeader: View {
     var body: some View {
         Button { model.toggleInactive(group) } label: {
             HStack(spacing: 6) {
-                Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Text(text).font(.subheadline).foregroundStyle(.quiet).lineLimit(1)
                 Chevron(isOpen: model.showsInactive(group))
                 Spacer(minLength: 0)
             }
@@ -243,7 +255,7 @@ private struct Chevron: View {
         Image(systemName: "chevron.right")
             .font(.system(size: 9, weight: .bold))
             .rotationEffect(.degrees(isOpen ? 90 : 0))
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.quiet)
             .frame(width: 12)
             .accessibilityHidden(true)
     }
@@ -252,6 +264,7 @@ private struct Chevron: View {
 private struct RepositoryHeader: View {
     let group: RepositoryGroup
     let model: WorkModel
+    let actions: [RowAction]
     let focus: FocusState<AnyHashable?>.Binding
 
     private var isOpen: Bool { model.isOpen(group) }
@@ -260,13 +273,13 @@ private struct RepositoryHeader: View {
         Button { model.toggle(group) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(group.repository.name).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(group.repository.name).font(.subheadline.weight(.semibold)).foregroundStyle(.quiet)
                         .lineLimit(1).truncationMode(.middle)
                     if group.hasRows { Chevron(isOpen: isOpen) }
                     Spacer(minLength: 8)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail).font(.subheadline).foregroundStyle(.quiet).lineLimit(1)
                 }
-                if let shownPath { Text(shownPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+                if let shownPath { Text(shownPath).font(.caption).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle) }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -277,10 +290,8 @@ private struct RepositoryHeader: View {
         .rowFocus(focus, id: group.id) { model.toggle(group) }
         .padding(.top, 4)
         .help((path as NSString).abbreviatingWithTildeInPath)
-        .contextMenu {
-            Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
-            Button(L("Hide This Repository")) { Task { await model.hide(group.repository) } }
-        }
+        .rowActions(actions)
+        .spokenActions(actions)
         .accessibilityLabel([group.repository.name, detail, shownPath ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityValue(isOpen ? L("Expanded") : L("Collapsed"))
         .accessibilityAddTraits(.isHeader)
@@ -307,14 +318,14 @@ private struct PersonalFoldersOffer: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L("Desktop, Documents, Downloads and iCloud Drive were not searched. macOS will ask for permission."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(L("Include These Folders"), action: include).buttonStyle(.link)
+                Button(L("Include These Folders"), action: include).buttonStyle(ReadableLink())
             }
             Spacer(minLength: 0)
             Button { model.preferences.offersPersonalFolders = false } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .accessibilityLabel(L("Dismiss"))
         }
         .font(.subheadline)

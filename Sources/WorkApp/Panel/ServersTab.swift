@@ -19,7 +19,9 @@ struct ServersTab: View {
                 section(L("From Your Projects"), model.serverRows.filter { $0.item != nil })
                 section(L("Others on This Mac"), model.serverRows.filter { $0.item == nil })
             }
-            .arrowKeys(over: model.serverRows.map { AnyHashable($0.value.identity) }, focus: $focus)
+            .listKeys(over: model.serverRows.map { AnyHashable($0.value.identity) }, focus: $focus) { id in
+                model.serverRows.first { AnyHashable($0.value.identity) == id }.map(RowActions(model: model, actions: actions).of) ?? []
+            }
         }
     }
 
@@ -46,7 +48,7 @@ private struct ServerRow: View {
             title: label.title, line: label.line,
             extra: model.preferences.showsServerPath ? StepText.short(server.workingDirectory) : nil,
             isExpanded: model.expandedServer == server.identity,
-            focus: focus, id: server.identity, toggle: { model.toggle(server) }
+            focus: focus, id: server.identity, actions: RowActions(model: model, actions: actions).of(row), toggle: { model.toggle(server) }
         ) {
             if row.item != nil, let port = server.ports.first {
                 Button(L("Open")) { server.address(port: port).map(actions.visit) }

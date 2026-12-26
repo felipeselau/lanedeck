@@ -46,6 +46,14 @@ enum StepText {
         return facts
     }
 
+    static func title(_ link: WorkItem.GitHubLink) -> String {
+        switch link {
+        case .pullRequest(let number, _): L("Pull Request #%@", String(number))
+        case .newPullRequest: L("Create Pull Request")
+        case .branch: L("GitHub")
+        }
+    }
+
     static func short(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
 
     static func period(_ period: ActivityPeriod) -> String {

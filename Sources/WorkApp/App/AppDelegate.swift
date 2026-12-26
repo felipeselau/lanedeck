@@ -22,11 +22,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: { [weak self] in self?.showSettings() },
             quit: { NSApp.terminate(nil) }
         ))
+        login.refresh()
+        let isFirst = !model.preferences.hasOpened
+        model.preferences.hasOpened = true
+        guard Opening.showsPanel(isFirst: isFirst, isByLogin: Opening.isByLogin, opensAtLogin: login.isOn) else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            panel?.show()
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        showSettings()
-        return true
+        panel?.show()
+        return false
     }
 
     private func open(_ destination: PanelActions.Destination, _ item: WorkItem) {

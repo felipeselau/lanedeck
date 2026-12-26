@@ -303,6 +303,63 @@ import WorkCore
         #expect(model.attentionCount == 3)
     }
 
+    @Test func onlyWhatStartsToNeedThePersonIsAnnounced() async throws {
+        let (model, source) = await make()
+        var said: [String] = []
+        model.announce = { said.append($0) }
+        await model.refreshActivity()
+        #expect(said.isEmpty)
+        source.agents[1].activity = .waiting(.permission)
+        await model.refreshActivity()
+        await model.refreshActivity()
+        #expect(said.count == 1)
+        #expect(said.first?.contains("new-product-page") == true)
+        source.agents[1].activity = .working
+        await model.refreshActivity()
+        source.agents[1].activity = .waiting(.input)
+        source.agents[2].activity = .waiting(.input)
+        await model.refreshActivity()
+        #expect(said.count == 2)
+        #expect(said.last == StepText.attention(model))
+        await model.rootsChanged()
+        #expect(said.count == 2)
+    }
+
+    @Test func anAgentThatMovedIsReportedInsteadOfOpened() async throws {
+        let (model, source) = await make()
+        let agent = try #require(model.waiting.first?.agents.first)
+        await model.open(agent)
+        #expect(source.log == ["open s1"])
+        #expect(model.notice == nil)
+        source.canOpen = false
+        await model.open(agent)
+        #expect(model.notice == .agentNotFound("Claude Code"))
+    }
+
+    @Test func aRowOffersOnlyWhatItCanDo() async throws {
+        let (model, _) = await make()
+        let rows = RowActions(model: model, actions: PanelActions())
+        func titles(_ actions: [RowAction]) -> [String] { actions.map(\.title) }
+        let waiting = try #require(model.waiting.first)
+        #expect(titles(rows.of(waiting)).first == L("Open %@", "Terminal"))
+        #expect(titles(rows.of(waiting)).contains(L("New terminal here")))
+        let inTmux = try #require(model.agentRows.first { $0.value.host == .session("tmux") })
+        #expect(titles(rows.of(inTmux)) == [L("Show Branch")])
+        let done = rows.of(try finished(model))
+        #expect(done.last?.title == L("Remove Folder…"))
+        #expect(done.last?.isDestructive == true)
+        for item in model.items {
+            let keys = rows.of(item).compactMap(\.key)
+            #expect(Set(keys).count == keys.count)
+        }
+        let server = try #require(model.serverRows.first)
+        let ask = try #require(rows.of(server).last)
+        #expect(!ask.isDestructive)
+        ask.run()
+        #expect(model.stopRequest == server.value.identity)
+        #expect(rows.of(server).contains { $0.isDestructive })
+    }
+
     @Test func choicesOfWhatToShowAreKept() {
         let store = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
         func choices() -> [Bool] {

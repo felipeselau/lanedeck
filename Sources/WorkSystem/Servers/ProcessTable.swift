@@ -1,9 +1,12 @@
 import Darwin
 import Foundation
+import WorkCore
 
 struct ProcessStart: Equatable {
     var seconds: UInt64
     var microseconds: UInt64
+
+    func isBefore(_ other: ProcessStart) -> Bool { (seconds, microseconds) < (other.seconds, other.microseconds) }
 }
 
 struct ProcessArguments {
@@ -46,6 +49,25 @@ enum ProcessTable {
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
               info.pbi_uid == getuid(), info.pbi_ruid == getuid(), info.pbi_status != UInt32(SZOMB) else { return nil }
         return ProcessStart(seconds: info.pbi_start_tvsec, microseconds: info.pbi_start_tvusec)
+    }
+
+    static func identity(of pid: pid_t) -> ProcessIdentity? {
+        guard let start = start(of: pid), let arguments = arguments(of: pid), self.start(of: pid) == start else { return nil }
+        return ProcessIdentity(pid: pid, startSeconds: start.seconds, startMicroseconds: start.microseconds, command: arguments.command)
+    }
+
+    static func link(of pid: pid_t) -> ProcessLink? {
+        var request = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&request, 4, &info, &size, nil, 0) == 0, size > 0, info.kp_proc.p_pid == pid else { return nil }
+        let started = info.kp_proc.p_un.__p_starttime
+        let short = withUnsafeBytes(of: &info.kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return ProcessLink(
+            parent: info.kp_eproc.e_ppid,
+            start: ProcessStart(seconds: UInt64(started.tv_sec), microseconds: UInt64(started.tv_usec)),
+            name: executable(of: pid).map { ($0 as NSString).lastPathComponent } ?? short
+        )
     }
 
     static func workingDirectory(of pid: pid_t) -> String? {

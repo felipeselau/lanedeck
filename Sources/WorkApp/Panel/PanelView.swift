@@ -38,7 +38,7 @@ struct PanelView: View {
             TabBar(model: model)
             switch model.tab {
             case .repositories: RepositoriesTab(model: model, actions: actions, now: now ?? .now)
-            case .agents: AgentsTab(model: model)
+            case .agents: AgentsTab(model: model, actions: actions)
             case .servers: ServersTab(model: model, actions: actions)
             }
         } else {
@@ -83,7 +83,7 @@ private struct PanelHeader: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quiet)
             .accessibilityLabel(L("More"))
         }
         .padding(.horizontal, 16)
@@ -130,7 +130,7 @@ private struct PanelFooter: View {
             Divider().padding(.horizontal, 16)
             Text(text)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
@@ -171,13 +171,13 @@ struct EmptyPage: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 28, weight: .light)).foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: symbol).font(.system(size: 28, weight: .light)).foregroundStyle(.quiet).accessibilityHidden(true)
             Text(title).font(.headline)
-            Text(detail).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text(detail).foregroundStyle(.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let button {
                 Button(button, action: action).buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)
             }
-            if let alternative { Button(alternative, action: alternativeAction).buttonStyle(.link) }
+            if let alternative { Button(alternative, action: alternativeAction).buttonStyle(ReadableLink()) }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 36)

@@ -57,6 +57,7 @@ public struct AgentReader: Sendable {
 
 - `near` is inside one of the directories, or a folder above one. A session opened above the repositories belongs to no branch and is listed apart.
 - `ClaudeCodeProbe` runs `claude agents --json`, the documented way to read sessions from outside. It joins the answer with live processes by PID. With `thorough: false` it runs the command only when a `claude` process of this person has its working directory inside one of the directories.
+- `AgentReader` adds each agent's identity (PID, start and command) and host: an app, a named session such as tmux or ssh, or unknown. `AgentLocator.app(of:)` checks the identity and climbs again right before the app is brought to the front, and gives nothing if either changed. It needs no Accessibility permission and sends no Apple Events.
 - Every other agent is only `open`: a process and its working directory. That does not prove work.
 - It never reads an agent's files or conversations, and never installs a hook or changes a setting.
 

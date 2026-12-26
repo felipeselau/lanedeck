@@ -78,10 +78,10 @@ enum SampleWork {
                 server(4104, "postgres", 5432, "/opt/homebrew/var/postgresql@17", cpu: 0, memory: 42_000_000),
             ],
             agents: [
-                agent(.claudeCode, .waiting(.permission), "/Users/you/code/storefront-pix", session: "s1"),
-                agent(.claudeCode, .working, "/Users/you/code/storefront-product", session: "s2"),
+                agent(.claudeCode, .waiting(.permission), "/Users/you/code/storefront-pix", session: "s1", host: terminal),
+                agent(.claudeCode, .working, "/Users/you/code/storefront-product", session: "s2", host: .session("tmux")),
                 agent(.claudeCode, .idle, "/Users/you/code"),
-                agent(.codex, .open, "/Users/you/code/orders-api"),
+                agent(.codex, .open, "/Users/you/code/orders-api", host: editor),
             ],
             reviews: [closing]
         )
@@ -141,7 +141,12 @@ enum SampleWork {
         )
     }
 
-    private static func agent(_ kind: AgentKind, _ activity: AgentActivity, _ path: String, session: String? = nil) -> AgentPresence {
-        AgentPresence(kind: kind, activity: activity, workingDirectory: path, session: session)
+    private static let terminal = AgentHost.app(HostApp(pid: 501, bundle: "com.apple.Terminal", name: "Terminal"))
+    private static let editor = AgentHost.app(HostApp(pid: 502, bundle: "com.microsoft.VSCode", name: "Visual Studio Code"))
+
+    private static func agent(
+        _ kind: AgentKind, _ activity: AgentActivity, _ path: String, session: String? = nil, host: AgentHost? = nil
+    ) -> AgentPresence {
+        AgentPresence(kind: kind, activity: activity, workingDirectory: path, session: session, host: host)
     }
 }

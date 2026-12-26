@@ -44,7 +44,7 @@ struct ClosePage: View {
                         Text(request.item.servers.isEmpty ? L("Remove Folder") : L("Stop Server and Remove Folder"))
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .tint(.danger)
                 }
             }
             .controlSize(.large)
@@ -94,7 +94,7 @@ struct ClosePage: View {
                             Text(entry.path).lineLimit(1).truncationMode(.middle).help(entry.path)
                             Spacer()
                             if let bytes = entry.bytes {
-                                Text(bytes.formatted(.byteCount(style: .file).locale(L10n.locale))).foregroundStyle(.secondary).monospacedDigit()
+                                Text(bytes.formatted(.byteCount(style: .file).locale(L10n.locale))).foregroundStyle(.quiet).monospacedDigit()
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -123,10 +123,10 @@ private struct Fact: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 18).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(.quiet).frame(width: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
+                Text(detail).font(.subheadline).foregroundStyle(.quiet).lineLimit(2).truncationMode(.middle)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

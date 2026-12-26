@@ -17,6 +17,7 @@
 - **Server**: a process of this person that listens on a TCP port and whose working directory is inside a worktree.
 - **Tool process**: an editor, agent or language server that listens on a port. It is never shown as a server and never stopped.
 - **Agent**: a coding agent, such as Claude Code or Codex, whose working directory is inside a worktree. It is working, waiting for the person, stopped, stopped with an error, or just open when its activity cannot be known. Stopped does not mean finished. The panel says working or waiting only when the agent itself reports it.
+- **Host app**: the app whose window an agent runs in, found by climbing its parent processes. An agent in tmux or ssh, or in the background, has none. The panel can bring the app to the front, but does not choose the tab.
 - **In use**: a worktree with an agent in it. It is always a work item and can never be closed.
 - **Lane**: the line of a work item in the panel. In Portuguese: raia.
 - **Usage**: the tokens an agent session used, and what they would cost at the API list price. Always an estimate, never a bill.

@@ -61,6 +61,20 @@ enum Snapshot {
             await model.refreshActivity()
             model.tab = .agents
         },
+        Scene(name: "waiting-loose") { model, source in
+            source.agents[2].activity = .waiting(.permission)
+            source.agents[3].activity = .waiting(.input)
+            await model.refreshActivity()
+        },
+        Scene(name: "agents-working-open") { model, _ in
+            model.tab = .agents
+            model.expandedAgent = model.agentRows.first { $0.value.activity == .working }?.value.rowID
+        },
+        Scene(name: "agent-moved") { model, source in
+            source.canOpen = false
+            if let agent = model.agentRows.first?.value { await model.open(agent) }
+        },
+        Scene(name: "panel-done") { model, _ in model.expanded = model.items.first { $0.nextStep == .close }?.id },
         Scene(name: "all-hidden") { model, _ in for group in model.groups { await model.hide(group.repository) } },
         Scene(name: "period-empty") { model, source in
             source.states = source.states.suffix(1)

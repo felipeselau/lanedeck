@@ -36,6 +36,24 @@ public struct AgentReading: Equatable, Sendable {
     }
 }
 
+public struct HostApp: Hashable, Sendable {
+    public var pid: Int32
+    public var bundle: String?
+    public var name: String
+
+    public init(pid: Int32, bundle: String?, name: String) {
+        self.pid = pid
+        self.bundle = bundle
+        self.name = name
+    }
+}
+
+public enum AgentHost: Hashable, Sendable {
+    case app(HostApp)
+    case session(String)
+    case unknown
+}
+
 public struct AgentPresence: Hashable, Sendable {
     public var kind: AgentKind
     public var activity: AgentActivity
@@ -43,10 +61,12 @@ public struct AgentPresence: Hashable, Sendable {
     public var pid: Int32?
     public var session: String?
     public var usage: SessionUsage?
+    public var identity: ProcessIdentity?
+    public var host: AgentHost?
 
     public init(
         kind: AgentKind, activity: AgentActivity, workingDirectory: String, pid: Int32? = nil, session: String? = nil,
-        usage: SessionUsage? = nil
+        usage: SessionUsage? = nil, identity: ProcessIdentity? = nil, host: AgentHost? = nil
     ) {
         self.kind = kind
         self.activity = activity
@@ -54,6 +74,8 @@ public struct AgentPresence: Hashable, Sendable {
         self.pid = pid
         self.session = session
         self.usage = usage
+        self.identity = identity
+        self.host = host
     }
 
     public var rowID: String { session ?? "\(kind) \(pid.map(String.init) ?? workingDirectory)" }

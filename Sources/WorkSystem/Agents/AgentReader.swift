@@ -13,6 +13,7 @@ extension AgentProbe {
 
 public struct AgentReader: Sendable {
     private let probes: [any AgentProbe]
+    private let locator = AgentLocator()
 
     public init(probes: [any AgentProbe]? = nil) {
         self.probes = probes ?? [ClaudeCodeProbe()] + AgentKind.allCases.filter { $0 != .claudeCode }.map(ProcessProbe.init)
@@ -26,7 +27,7 @@ public struct AgentReader: Sendable {
             }
             let found = await group.reduce(into: [Int: AgentReading]()) { $0[$1.0] = $1.1 }
             return AgentReading(
-                agents: probes.indices.flatMap { found[$0]?.agents ?? [] }, isComplete: found.values.allSatisfy(\.isComplete)
+                agents: probes.indices.flatMap { found[$0]?.agents ?? [] }.map(locator.placed), isComplete: found.values.allSatisfy(\.isComplete)
             )
         }
     }

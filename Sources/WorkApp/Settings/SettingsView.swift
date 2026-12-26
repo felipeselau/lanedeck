@@ -27,7 +27,7 @@ struct SettingsView: View {
                 Text(L("What to Show"))
             } footer: {
                 Text(L("Repositories outside the period are folded at the end of the list, with a count of those with changes not committed or pushed. A repository that needs you, or has an open agent or server, is never folded. What you turn off stays in the details."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
             Section {
                 Toggle(L("Look in Desktop, Documents, Downloads and iCloud Drive"), isOn: Binding { preferences.includesPersonalFolders } set: { isOn in
@@ -56,7 +56,7 @@ struct SettingsView: View {
                 Text(L("Repositories"))
             } footer: {
                 Text(L("Your home folder is always searched. macOS asks for permission for the folders above. Removing a folder from the list deletes nothing."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
             if !preferences.hidden.isEmpty {
                 Section(L("Hidden Repositories")) {
@@ -75,14 +75,14 @@ struct SettingsView: View {
                 AppPicker(title: L("Terminal"), identifiers: OpenIn.terminals, choice: $preferences.terminal)
             }
             Section {
-                LabeledContent(L("GitHub"), value: gitHub)
+                LabeledContent(L("GitHub")) { Text(gitHub).foregroundStyle(.quiet) }
             } footer: {
-                Text(L("Uses the account you signed in to with gh. {app} never sees or stores your token.")).foregroundStyle(.secondary)
+                Text(L("Uses the account you signed in to with gh. {app} never sees or stores your token.")).foregroundStyle(.quiet)
             }
             Section {
                 Toggle(L("Open at login"), isOn: Binding { login.isOn } set: { login.set($0) })
-                if login.needsApproval { Text(L("Allow it in System Settings, under Login Items.")).foregroundStyle(.secondary) }
-                if let problem = login.problem { Text(problem).foregroundStyle(.secondary) }
+                if login.needsApproval { Text(L("Allow it in System Settings, under Login Items.")).foregroundStyle(.quiet) }
+                if let problem = login.problem { Text(problem).foregroundStyle(.quiet) }
             }
         }
         .formStyle(.grouped)

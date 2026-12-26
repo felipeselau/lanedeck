@@ -1,5 +1,6 @@
 "%@ asks for permission" = "%@ pede permissão";
 "%@ did not stop when asked. Forcing it can lose what it has not saved." = "%@ não parou quando foi pedido. Forçar pode perder o que ele não salvou.";
+"%@ is no longer where it was, so nothing was opened. Look at the list again." = "%@ não está mais onde estava, então nada foi aberto. Confira a lista de novo.";
 "%@ is open" = "%@ está aberto";
 "%@ is using this folder. End that session first." = "%@ está usando esta pasta. Encerre essa sessão primeiro.";
 "%@ is waiting for you" = "%@ espera você";
@@ -44,6 +45,7 @@
 "An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount." = "Estimativa com o uso gravado neste Mac e os preços de lista da API. Algumas chamadas internas do Claude Code ficam de fora. Não é cobrança: com assinatura, você não paga este valor.";
 "Back" = "Voltar";
 "Bisect not finished" = "Bisect pela metade";
+"Brings %@ to the front. You choose the window or tab." = "Traz %@ para a frente. Você escolhe a janela ou a aba.";
 "CPU" = "CPU";
 "Cancel" = "Cancelar";
 "Changes requested" = "Pediram mudanças";
@@ -99,6 +101,7 @@
 "Merged, this folder is still on it" = "Integrada, e a pasta continua nela";
 "More" = "Mais";
 "Needs You" = "Precisa de você";
+"New terminal here" = "Novo terminal aqui";
 "No agent is open" = "Nenhum agente aberto";
 "No pull request yet" = "Ainda sem pull request";
 "No repository found" = "Nenhum repositório encontrado";
@@ -117,6 +120,7 @@
 "Nothing pending" = "Nada pendente";
 "Only on this Mac" = "Só neste Mac";
 "Open" = "Abrir";
+"Open %@" = "Abrir %@";
 "Open %@ in the browser" = "Abrir %@ no navegador";
 "Open In" = "Abrir Com";
 "Open Settings" = "Abrir Ajustes";
@@ -150,6 +154,7 @@
 "Repository folder path" = "Caminho da pasta do repositório";
 "Revert not finished" = "Revert pela metade";
 "Run “gh auth login” in the terminal to see pull requests and checks." = "Rode “gh auth login” no terminal para ver pull requests e CI.";
+"Runs in %@. It cannot be opened from here." = "Roda no %@. Não dá para abrir daqui.";
 "See" = "Ver";
 "Select All" = "Selecionar Tudo";
 "Server folder path" = "Caminho da pasta do servidor";
@@ -169,6 +174,8 @@
 "Start a local server and it appears here, with its project, branch and port." = "Inicie um servidor local e ele aparece aqui, com projeto, branch e porta.";
 "Still open in this folder" = "Ainda aberto nesta pasta";
 "Stop" = "Parar";
+"Stop %@ now" = "Parar %@ agora";
+"Stop %@…" = "Parar %@…";
 "Stop Server and Remove Folder" = "Parar Servidor e Remover Pasta";
 "Stop this server?" = "Parar este servidor?";
 "Stopped" = "Parados";
@@ -177,6 +184,7 @@
 "Stops %@" = "Para %@";
 "Stop…" = "Parar…";
 "Terminal" = "Terminal";
+"The app it runs in was not found." = "O app onde ele roda não foi encontrado.";
 "The branch is not merged yet." = "A branch ainda não foi integrada.";
 "The current gh account cannot see: %@" = "A conta atual do gh não tem acesso a: %@";
 "The folder could not be checked. Refresh and try again." = "Não foi possível verificar a pasta. Atualize e tente de novo.";

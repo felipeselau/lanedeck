@@ -37,6 +37,7 @@ final class WorkModel {
         case serverChanged
         case serverNotAllowed
         case closeFailed(String)
+        case agentNotFound(String)
     }
 
     let preferences: Preferences
@@ -98,6 +99,8 @@ final class WorkModel {
     var unattached: [AgentPresence] { agentRows.filter { $0.item == nil }.map(\.value) }
     var attentionCount: Int { attention.count + looseWaiting.count }
 
+    @ObservationIgnored var announce: (String) -> Void = { _ in }
+    @ObservationIgnored private var asking: Set<String>?
     @ObservationIgnored private let source: WorkSource
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let calendar: Calendar
@@ -128,6 +131,7 @@ final class WorkModel {
 
     func rootsChanged() async {
         generation += 1
+        asking = nil
         current?.cancel()
         current = nil
         repositories = []
@@ -244,6 +248,8 @@ final class WorkModel {
             await loadRemote(run)
             if run == generation { remoteAt = now }
         }
+        guard run == generation, asking == nil else { return }
+        asking = Set(calls.keys)
     }
 
     private func adoptRepositories(_ run: Int) async {
@@ -359,7 +365,31 @@ final class WorkModel {
         let open = ServerList.withoutHelpers(reading.servers).sorted { ($0.ports.first ?? 0) < ($1.ports.first ?? 0) }.map { linked($0, at: $0.workingDirectory) }
         let tied = open.filter { $0.item != nil } + open.filter { $0.item == nil }
         if tied != serverRows { serverRows = tied }
+        announceCalls()
         if let stopRequest, !reading.servers.contains(where: { $0.identity == stopRequest }) { self.stopRequest = nil }
+    }
+
+    private var calls: [String: String] {
+        let lanes = attention.map { item in
+            ("\(item.id) \(item.nextStep.isAgentWaiting)", "\(StepText.title(item)), \(item.repository.name): \(StepText.sentence(item))")
+        }
+        let loose = looseWaiting.map { ($0.rowID, "\(($0.workingDirectory as NSString).lastPathComponent): \(StepText.presence($0))") }
+        return Dictionary(lanes + loose) { first, _ in first }
+    }
+
+    private func announceCalls() {
+        guard let known = asking else { return }
+        let calls = calls
+        asking = Set(calls.keys)
+        let fresh = calls.filter { !known.contains($0.key) }.map(\.value)
+        if fresh.count == 1 { announce(fresh[0]) } else if !fresh.isEmpty { announce(StepText.attention(self)) }
+    }
+
+    func open(_ agent: AgentPresence) async {
+        notice = nil
+        guard await !source.open(agent) else { return }
+        notice = .agentNotFound(agent.kind.name)
+        await refreshActivity()
     }
 
     private func fit(keeping kept: Set<Repository.ID>) {

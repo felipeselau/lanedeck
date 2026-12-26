@@ -26,7 +26,7 @@ struct NoticeBar: View {
             Spacer(minLength: 0)
             Button { model.notice = nil } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .accessibilityLabel(L("Dismiss"))
         }
         .font(.subheadline)
@@ -49,6 +49,7 @@ struct NoticeBar: View {
             L("%@ did not stop when asked. Forcing it can lose what it has not saved.", server.name)
         case .serverChanged: L("The server changed since it was shown, so nothing was stopped. Look at the list again.")
         case .serverNotAllowed: L("This process is not a server that can be stopped here.")
+        case .agentNotFound(let name): L("%@ is no longer where it was, so nothing was opened. Look at the list again.", name)
         case .closeFailed(let reason): L("Git did not remove the folder: %@", reason)
         }
     }

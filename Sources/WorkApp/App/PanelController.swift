@@ -19,6 +19,11 @@ final class PanelController: NSObject, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        model.announce = { text in
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+                .announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            ])
+        }
         refreshIcon()
         rest.start(model: model)
     }

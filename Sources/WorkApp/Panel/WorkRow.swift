@@ -14,9 +14,12 @@ struct WorkRow: View {
     var body: some View {
         PanelRow(
             title: StepText.title(item), context: needsYou ? item.repository.name : nil, line: StepText.sentence(item),
-            isExpanded: isExpanded, focus: focus, id: item.id, toggle: { model.toggle(item) }
+            isExpanded: isExpanded, focus: focus, id: item.id,
+            actions: RowActions(model: model, actions: actions).of(item), toggle: { model.toggle(item) }
         ) {
-            if needsYou {
+            if needsYou, !isExpanded, let agent = item.agents.first(where: \.isWaiting), case .app = agent.host {
+                AgentPlace(agent: agent, model: model)
+            } else if needsYou {
                 Button(isExpanded ? L("Hide") : L("See")) { model.toggle(item) }.controlSize(.small).accessibilityHidden(true)
             }
         } detail: {
@@ -36,37 +39,48 @@ private struct WorkDetail: View {
             Text((StepText.facts(item) + [StepText.age(item.lastActivity, now: now)]).joined(separator: "  ·  "))
                 .fixedSize(horizontal: false, vertical: true)
             if !item.branch.lastSubject.isEmpty {
-                Text(item.branch.lastSubject).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(item.branch.lastSubject).foregroundStyle(.quiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             if case .fixChecks(let names) = item.nextStep, names.count > 1 {
-                Text(names.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(2)
+                Text(names.joined(separator: ", ")).foregroundStyle(.quiet).lineLimit(2)
             }
             if let path = item.branch.worktree?.path { PathText(path: path) }
-            if item.agents.count > 1 || item.agents.contains(where: { !StepText.sentence(item).hasPrefix($0.kind.name) }) {
-                ForEach(Array(item.agents.enumerated()), id: \.offset) { Text(StepText.presence($0.element)) }
+            ForEach(Array(item.agents.enumerated()), id: \.offset) { _, agent in
+                VStack(alignment: .leading, spacing: 4) {
+                    if item.agents.count > 1 || !StepText.sentence(item).hasPrefix(agent.kind.name) { Text(StepText.presence(agent)) }
+                    AgentPlace(agent: agent, model: model)
+                }
             }
             ForEach(Array(item.agents.filter { $0.session != nil }.enumerated()), id: \.offset) { UsageLine(agent: $0.element) }
             ForEach(ServerList.withoutHelpers(item.servers)) { ServerLine(server: $0, model: model, visit: actions.visit) }
-            HStack(spacing: 6) {
-                if item.branch.worktree != nil {
-                    Button(L("Editor")) { actions.open(.editor, item) }.help(L("Open this folder in the editor"))
-                    Button(L("Terminal")) { actions.open(.terminal, item) }.help(L("Open this folder in the terminal"))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    folderButtons
+                    links
                 }
-                if let link = item.gitHubLink { Button(title(link)) { actions.visit(link.url) }.help(link.url.absoluteString) }
-                Spacer(minLength: 0)
-                if item.nextStep == .close {
-                    Button(L("Remove Folder…")) { Task { await model.askToClose(item) } }.help(L("Remove this branch's folder"))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) { folderButtons }
+                    HStack(spacing: 6) { links }
                 }
             }
             .controlSize(.small)
         }
     }
 
-    private func title(_ link: WorkItem.GitHubLink) -> String {
-        switch link {
-        case .pullRequest(let number, _): L("Pull Request #%@", String(number))
-        case .newPullRequest: L("Create Pull Request")
-        case .branch: L("GitHub")
+    @ViewBuilder
+    private var folderButtons: some View {
+        if item.branch.worktree != nil {
+            Button(L("Editor")) { actions.open(.editor, item) }.help(L("Open this folder in the editor"))
+            Button(L("New terminal here")) { actions.open(.terminal, item) }.help(L("Open this folder in the terminal"))
+        }
+    }
+
+    @ViewBuilder
+    private var links: some View {
+        if let link = item.gitHubLink { Button(StepText.title(link)) { actions.visit(link.url) }.help(link.url.absoluteString) }
+        if item.nextStep == .close {
+            Spacer(minLength: 0)
+            Button(L("Remove Folder…")) { Task { await model.askToClose(item) } }.help(L("Remove this branch's folder"))
         }
     }
 }
@@ -78,9 +92,9 @@ struct UsageLine: View {
         VStack(alignment: .leading, spacing: 1) {
             if let usage = agent.usage {
                 Text(usage.estimatedDollars.map { StepText.cost($0) } ?? L("Cost unavailable"))
-                Text(tokens(usage.tokens)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(tokens(usage.tokens)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(L("Token use unavailable")).foregroundStyle(.secondary)
+                Text(L("Token use unavailable")).foregroundStyle(.quiet)
             }
         }
         .monospacedDigit()
@@ -120,13 +134,13 @@ struct ServerDetail: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     ForEach(server.ports.prefix(3), id: \.self) { port in
-                        Button("localhost:\(String(port))") { server.address(port: port).map(visit) }.buttonStyle(.link)
+                        Button("localhost:\(String(port))") { server.address(port: port).map(visit) }.buttonStyle(ReadableLink())
                     }
                 }
                 .lineLimit(1)
                 Text(model.stopRequest == server.identity ? L("Stop this server?") : StepText.usage(server.usage))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
             Spacer(minLength: 0)
             StopControl(server: server, model: model)
@@ -148,7 +162,7 @@ struct StopControl: View {
             ProgressView().accessibilityLabel(L("Stopping"))
         } else if asks {
             Button(L("Cancel")) { model.stopRequest = nil }
-            Button(L("Stop"), role: .destructive) { Task { await model.stop(server) } }.buttonStyle(.borderedProminent).tint(.red)
+            Button(L("Stop"), role: .destructive) { Task { await model.stop(server) } }.buttonStyle(.borderedProminent).tint(.danger)
         } else {
             Button(L("Stop…")) { model.stopRequest = server.identity }
         }

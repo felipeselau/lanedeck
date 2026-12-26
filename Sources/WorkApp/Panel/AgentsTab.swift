@@ -3,6 +3,7 @@ import WorkCore
 
 struct AgentsTab: View {
     let model: WorkModel
+    let actions: PanelActions
     @FocusState private var focus: AnyHashable?
 
     var body: some View {
@@ -20,11 +21,13 @@ struct AgentsTab: View {
                         let rows = model.agentRows.filter { $0.value.group == group }
                         if !rows.isEmpty {
                             GroupTitle(text: title(group))
-                            ForEach(rows, id: \.value.rowID) { AgentRow(row: $0, model: model, focus: $focus) }
+                            ForEach(rows, id: \.value.rowID) { AgentRow(row: $0, model: model, actions: RowActions(model: model, actions: actions).of($0), focus: $focus) }
                         }
                     }
                 }
-                .arrowKeys(over: model.agentRows.map { AnyHashable($0.value.rowID) }, focus: $focus)
+                .listKeys(over: model.agentRows.map { AnyHashable($0.value.rowID) }, focus: $focus) { id in
+                    model.agentRows.first { AnyHashable($0.value.rowID) == id }.map(RowActions(model: model, actions: actions).of) ?? []
+                }
                 .onReveal(model, reader: reader, focus: $focus)
             }
         }
@@ -44,6 +47,7 @@ struct AgentsTab: View {
 private struct AgentRow: View {
     let row: WorkModel.Linked<AgentPresence>
     let model: WorkModel
+    let actions: [RowAction]
     let focus: FocusState<AnyHashable?>.Binding
 
     private var agent: AgentPresence { row.value }
@@ -51,17 +55,32 @@ private struct AgentRow: View {
 
     var body: some View {
         PanelRow(
-            title: row.item.map(StepText.title) ?? (agent.workingDirectory as NSString).lastPathComponent, line: line, extra: tokens,
-            note: isExpanded || !model.preferences.showsAgentCost ? nil : agent.usage?.estimatedDollars.map(StepText.cost), noteHelp: StepText.estimateNote,
-            isExpanded: isExpanded, focus: focus, id: agent.rowID, toggle: { model.toggle(agent) }
+            title: row.item.map(StepText.title) ?? (agent.workingDirectory as NSString).lastPathComponent, line: line, extra: extra,
+            note: hasButton ? nil : cost, noteHelp: StepText.estimateNote,
+            isExpanded: isExpanded, focus: focus, id: agent.rowID, actions: actions, toggle: { model.toggle(agent) }
         ) {
-            EmptyView()
+            if hasButton { AgentPlace(agent: agent, model: model) }
         } detail: {
             Text(StepText.presence(agent))
+            AgentPlace(agent: agent, model: model)
             PathText(path: agent.workingDirectory)
             if agent.session != nil { UsageLine(agent: agent) }
             if let item = row.item { Button(L("Show Branch")) { model.reveal(item) }.controlSize(.small) }
         }
+    }
+
+    private var hasButton: Bool {
+        guard agent.isWaiting, !isExpanded, case .app = agent.host else { return false }
+        return true
+    }
+
+    private var cost: String? {
+        isExpanded || !model.preferences.showsAgentCost ? nil : agent.usage?.estimatedDollars.map(StepText.cost)
+    }
+
+    private var extra: String? {
+        let parts = [hasButton ? cost : nil, tokens].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
     }
 
     private var tokens: String? {

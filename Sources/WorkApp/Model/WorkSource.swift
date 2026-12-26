@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import WorkCore
 import WorkSystem
 
@@ -13,6 +13,7 @@ protocol WorkSource: Sendable {
     func scan(inside directories: [String]) async -> ServerScanner.Reading
     func agents(near directories: [String], thorough: Bool) async -> AgentReading
     func usage(ofSession id: String) async -> SessionUsage?
+    func open(_ agent: AgentPresence) async -> Bool
     func reviewClose(of item: WorkItem) async -> CloseReview
     func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome
     func stop(_ server: LocalServer, force: Bool) async -> ServerStopper.Outcome
@@ -53,6 +54,15 @@ struct MacSource: WorkSource {
     }
 
     func usage(ofSession id: String) async -> SessionUsage? { await usageReader.usage(ofSession: id) }
+
+    @MainActor
+    func open(_ agent: AgentPresence) async -> Bool {
+        guard let host = AgentLocator().app(of: agent), let app = NSRunningApplication(processIdentifier: host.pid),
+              app.bundleIdentifier == host.bundle else { return false }
+        if app.isHidden { app.unhide() }
+        NSApp.yieldActivation(to: app)
+        return app.activate(from: .current)
+    }
 
     func reviewClose(of item: WorkItem) async -> CloseReview {
         guard let git else {

@@ -66,6 +66,13 @@ final class SampleSource: WorkSource, @unchecked Sendable {
 
     func usage(ofSession id: String) async -> SessionUsage? { usage[id] }
 
+    var canOpen = true
+
+    func open(_ agent: AgentPresence) async -> Bool {
+        log.append("open \(agent.rowID)")
+        return canOpen
+    }
+
     func reviewClose(of item: WorkItem) async -> CloseReview {
         log.append("review")
         await beforeReview?(item)

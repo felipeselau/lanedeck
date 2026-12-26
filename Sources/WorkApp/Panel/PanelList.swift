@@ -23,7 +23,7 @@ struct GroupTitle: View {
     var body: some View {
         Text(text)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quiet)
             .padding(.horizontal, 10)
             .padding(.top, 10)
             .padding(.bottom, 2)
@@ -41,6 +41,7 @@ struct PanelRow<Trailing: View, Detail: View>: View {
     let isExpanded: Bool
     let focus: FocusState<AnyHashable?>.Binding
     let id: AnyHashable
+    var actions: [RowAction] = []
     let toggle: () -> Void
     @ViewBuilder let trailing: Trailing
     @ViewBuilder let detail: Detail
@@ -58,6 +59,7 @@ struct PanelRow<Trailing: View, Detail: View>: View {
                     .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, toggle)
+                    .spokenActions(actions)
                 trailing
             }
             .padding(.horizontal, 10)
@@ -75,6 +77,7 @@ struct PanelRow<Trailing: View, Detail: View>: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.primary.opacity(isExpanded ? 0.07 : isHovered ? 0.05 : 0))
         }
         .onHover { isHovered = $0 }
+        .rowActions(actions)
         .id(id)
     }
 
@@ -82,7 +85,7 @@ struct PanelRow<Trailing: View, Detail: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(title).fontWeight(.medium).truncationMode(.middle).layoutPriority(1)
-                if let context { Text(context).foregroundStyle(.secondary).truncationMode(.middle) }
+                if let context { Text(context).foregroundStyle(.quiet).truncationMode(.middle) }
             }
             Group {
                 if line != nil || note != nil {
@@ -97,7 +100,7 @@ struct PanelRow<Trailing: View, Detail: View>: View {
                 if let extra { Text(extra).monospacedDigit().truncationMode(.middle) }
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quiet)
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,7 +115,7 @@ struct PathText: View {
 
     var body: some View {
         Text((path as NSString).abbreviatingWithTildeInPath)
-            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(path).textSelection(.enabled)
+            .foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle).help(path).textSelection(.enabled)
     }
 }
 
@@ -144,20 +147,5 @@ extension View {
         .focused(focus, equals: id)
         .onKeyPress(.return) { press() }
         .onKeyPress(.space) { press() }
-    }
-
-    func arrowKeys(over ids: [AnyHashable], focus: FocusState<AnyHashable?>.Binding) -> some View {
-        func move(_ step: Int) -> KeyPress.Result {
-            guard !ids.isEmpty else { return .ignored }
-            let index = focus.wrappedValue.flatMap(ids.firstIndex(of:)).map { $0 + step } ?? (step > 0 ? 0 : ids.count - 1)
-            focus.wrappedValue = ids[min(max(index, 0), ids.count - 1)]
-            return .handled
-        }
-        let whole = AnyHashable("whole list")
-        return focusable()
-            .focusEffectDisabled()
-            .focused(focus, equals: whole)
-            .onAppear { if focus.wrappedValue == nil { focus.wrappedValue = whole } }
-            .onKeyPress(.downArrow) { move(1) }.onKeyPress(.upArrow) { move(-1) }
     }
 }
