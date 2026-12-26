@@ -150,12 +150,12 @@ final class WorkModel {
             localAt = now
         }
         hasLoaded = true
-        async let activity: Void = refreshActivity()
+        await refreshActivity()
+        guard run == generation else { return }
         if everything || now.timeIntervalSince(remoteAt) > (isWaitingForChecks ? 30 : 90) {
             await loadRemote(run)
             if run == generation { remoteAt = now }
         }
-        await activity
     }
 
     private func loadStates(_ run: Int) async {

@@ -9,7 +9,7 @@ struct ClaudeCodeProbe: AgentProbe {
 
     init(
         claude: URL? = ClaudeCodeProbe.find(),
-        timeout: TimeInterval = 5,
+        timeout: TimeInterval = 15,
         processes: @escaping @Sendable (AgentArea) -> [AgentProcess] = { AgentProcess.running(.claudeCode, in: $0) },
         isAlive: @escaping @Sendable (Int32) -> Bool = { ProcessTable.presence(of: $0) != .missing }
     ) {
