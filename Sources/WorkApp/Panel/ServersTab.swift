@@ -12,30 +12,58 @@ struct ServersTab: View {
         } else if model.serverRows.isEmpty {
             EmptyPage(
                 symbol: "server.rack", title: L("No server is open"),
-                detail: L("Start a local server and it appears here, with its port, CPU and memory.")
+                detail: L("Start a local server and it appears here, with its project, branch and port.")
             )
         } else {
             PanelList {
-                ForEach(model.serverRows, id: \.value.identity) { row in
-                    LinkedRow(
-                        symbol: "server.rack", tint: .secondary, title: row.value.name,
-                        context: model.stopRequest == row.value.identity ? L("Stop this server?") : StepText.usage(row.value.usage),
-                        detail: place(row),
-                        path: row.value.workingDirectory, open: row.item.map { item in { model.reveal(item) } }, focus: $focus, id: AnyHashable(row.value.identity)
-                    ) {
-                        if model.stopRequest != row.value.identity {
-                            ForEach(row.value.ports.prefix(1), id: \.self) { PortButton(server: row.value, port: $0, visit: actions.visit) }
-                        }
-                        StopControl(server: row.value, model: model)
-                    }
-                }
+                section(L("From Your Projects"), model.serverRows.filter { $0.item != nil })
+                section(L("Others on This Mac"), model.serverRows.filter { $0.item == nil })
             }
             .arrowKeys(over: model.serverRows.map { AnyHashable($0.value.identity) }, focus: $focus)
         }
     }
 
-    private func place(_ row: WorkModel.Linked<LocalServer>) -> [String] {
-        guard let item = row.item else { return [(row.value.workingDirectory as NSString).abbreviatingWithTildeInPath] }
-        return [item.repository.name, StepText.title(item)]
+    @ViewBuilder
+    private func section(_ title: String, _ rows: [WorkModel.Linked<LocalServer>]) -> some View {
+        if !rows.isEmpty {
+            GroupTitle(text: title)
+            ForEach(rows, id: \.value.identity) { ServerRow(row: $0, model: model, actions: actions, focus: $focus) }
+        }
     }
+}
+
+private struct ServerRow: View {
+    let row: WorkModel.Linked<LocalServer>
+    let model: WorkModel
+    let actions: PanelActions
+    let focus: FocusState<AnyHashable?>.Binding
+
+    private var server: LocalServer { row.value }
+
+    var body: some View {
+        PanelRow(
+            title: row.item?.repository.name ?? server.name, line: line, isExpanded: model.expandedServer == server.identity,
+            focus: focus, id: server.identity, toggle: { model.toggle(server) }
+        ) {
+            if row.item != nil, let port = server.ports.first {
+                Button(L("Open")) { server.address(port: port).map(actions.visit) }
+                    .controlSize(.small)
+                    .help(L("Open %@ in the browser", "localhost:\(port)"))
+                    .accessibilityLabel(L("Open %@ in the browser", "localhost:\(port)"))
+            }
+        } detail: {
+            ServerDetail(server: server, model: model, visit: actions.visit)
+            PathText(path: server.workingDirectory)
+            if let item = row.item { Button(L("Show Branch")) { model.reveal(item) }.controlSize(.small) }
+        }
+    }
+
+    private var line: String {
+        let port = server.ports.first.map { L("port %@", String($0)) }
+        return (row.item.map { [StepText.title($0), server.name] } ?? []).appending(port).joined(separator: "  ·  ")
+    }
+}
+
+private extension [String] {
+    func appending(_ part: String?) -> [String] { part.map { self + [$0] } ?? self }
 }

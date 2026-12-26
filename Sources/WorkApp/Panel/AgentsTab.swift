@@ -14,36 +14,55 @@ struct AgentsTab: View {
                 detail: L("Sessions of Claude Code, Codex, Cursor, OpenCode and Gemini appear here, with the branch each one is on.")
             )
         } else {
-            PanelList {
-                ForEach(model.agentRows, id: \.value.rowID) { row in
-                    LinkedRow(
-                        symbol: row.value.isWaiting ? StepText.symbol(.answerAgent(row.value.kind, .other)) : symbol(row.value.activity),
-                        tint: row.value.isWaiting ? .orange : .secondary, title: StepText.presence(row.value), context: nil,
-                        detail: place(row), note: row.value.usage?.estimatedDollars.map(StepText.dollars), noteHelp: StepText.estimateNote,
-                        path: row.value.workingDirectory, open: row.item.map { item in { model.reveal(item) } },
-                        focus: $focus, id: row.value.rowID
-                    ) {
-                        EmptyView()
+            ScrollViewReader { reader in
+                PanelList {
+                    ForEach(AgentGroup.allCases, id: \.self) { group in
+                        let rows = model.agentRows.filter { $0.value.group == group }
+                        if !rows.isEmpty {
+                            GroupTitle(text: title(group))
+                            ForEach(rows, id: \.value.rowID) { AgentRow(row: $0, model: model, focus: $focus) }
+                        }
                     }
                 }
+                .arrowKeys(over: model.agentRows.map { AnyHashable($0.value.rowID) }, focus: $focus)
+                .onReveal(model, reader: reader, focus: $focus)
             }
-            .arrowKeys(over: model.agentRows.map { AnyHashable($0.value.rowID) }, focus: $focus)
         }
     }
 
-    private func symbol(_ activity: AgentActivity) -> String {
-        switch activity {
-        case .idle: "moon.zzz"
-        case .open: "circle.dotted"
-        default: "sparkles"
+    private func title(_ group: AgentGroup) -> String {
+        switch group {
+        case .waiting: L("Waiting for You")
+        case .working: L("Working")
+        case .unknown: L("Open, No Known Activity")
+        }
+    }
+}
+
+private struct AgentRow: View {
+    let row: WorkModel.Linked<AgentPresence>
+    let model: WorkModel
+    let focus: FocusState<AnyHashable?>.Binding
+
+    private var agent: AgentPresence { row.value }
+    private var isExpanded: Bool { model.expandedAgent == agent.rowID }
+
+    var body: some View {
+        PanelRow(
+            title: row.item.map(StepText.title) ?? (agent.workingDirectory as NSString).lastPathComponent, line: line,
+            note: isExpanded ? nil : agent.usage?.estimatedDollars.map(StepText.cost), noteHelp: StepText.estimateNote,
+            isExpanded: isExpanded, focus: focus, id: agent.rowID, toggle: { model.toggle(agent) }
+        ) {
+            EmptyView()
+        } detail: {
+            Text(StepText.presence(agent))
+            PathText(path: agent.workingDirectory)
+            if agent.session != nil { UsageLine(agent: agent) }
+            if let item = row.item { Button(L("Show Branch")) { model.reveal(item) }.controlSize(.small) }
         }
     }
 
-    private func place(_ row: WorkModel.Linked<AgentPresence>) -> [String] {
-        let folder = (row.value.workingDirectory as NSString).abbreviatingWithTildeInPath
-        guard let item = row.item else { return [folder] }
-        var parts = [item.repository.name, StepText.title(item)]
-        if let worktree = item.branch.worktree, !worktree.isMain { parts.append((worktree.path as NSString).lastPathComponent) }
-        return parts
+    private var line: String {
+        row.item.map { "\($0.repository.name)  ·  \(agent.kind.name)" } ?? agent.kind.name
     }
 }

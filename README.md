@@ -10,9 +10,9 @@ Uma raia na barra de menus para cada branch em andamento: agente, worktree, serv
 <img src="docs/images/servidores.png" width="270" alt="Aba Servidores, com porta, CPU e memória">
 </p>
 
-- **Repositórios:** encontrados sozinhos na pasta pessoal. O que precisa de você fica no topo.
+- **Repositórios:** encontrados sozinhos na pasta pessoal. O que precisa de você fica num bloco no topo, e cada branch mostra um só estado.
 - **Agentes:** sessões abertas do Claude Code, Codex, Cursor, OpenCode e Gemini, com tokens e custo estimado para o Claude Code.
-- **Servidores:** servidores locais abertos, com porta, projeto, branch, CPU e memória.
+- **Servidores:** servidores locais abertos, os dos seus projetos separados dos outros, com porta, branch, CPU e memória.
 
 ## Baixar
 
@@ -31,9 +31,9 @@ Não há telemetria, e o app não pede a permissão de Acessibilidade.
 
 ## O que ele altera
 
-Só duas coisas, sempre depois de confirmação: parar um servidor e fechar uma raia.
+Só duas coisas, sempre depois de confirmação: parar um servidor e remover a pasta de uma branch integrada.
 
-> **Atenção:** fechar uma raia remove a pasta da worktree com `git worktree remove`. Os arquivos ignorados pelo Git que estão nela, como `.env` e `node_modules`, são apagados **sem passar pelo Lixo**. O app lista esses arquivos antes de confirmar. A branch continua no repositório.
+> **Atenção:** "Remover pasta" apaga a pasta da worktree com `git worktree remove`. Os arquivos ignorados pelo Git que estão nela, como `.env` e `node_modules`, são apagados **sem passar pelo Lixo**. O app lista esses arquivos antes de confirmar. A branch continua no repositório.
 
 ## Desenvolvimento
 
@@ -60,9 +60,9 @@ One lane in the menu bar for each branch in progress: agent, worktree, local ser
 <img src="docs/images/servers.png" width="270" alt="Servers tab, with port, CPU and memory">
 </p>
 
-- **Repositories:** found in your home folder without setup. What needs you is on top.
+- **Repositories:** found in your home folder without setup. What needs you is in a block on top, and each branch shows a single state.
 - **Agents:** open sessions of Claude Code, Codex, Cursor, OpenCode and Gemini, with tokens and an estimated cost for Claude Code.
-- **Servers:** open local servers, with port, project, branch, CPU and memory.
+- **Servers:** open local servers, those from your projects apart from the others, with port, branch, CPU and memory.
 
 ### Download
 
@@ -81,9 +81,9 @@ There is no telemetry, and the app does not ask for the Accessibility permission
 
 ### What it changes
 
-Two things only, always after you confirm: stopping a server and closing a lane.
+Two things only, always after you confirm: stopping a server and removing the folder of a merged branch.
 
-> **Warning:** closing a lane removes the worktree folder with `git worktree remove`. Files in it that Git ignores, such as `.env` and `node_modules`, are deleted **without going to the Trash**. The app lists them before you confirm. The branch stays in the repository.
+> **Warning:** "Remove Folder" deletes the worktree folder with `git worktree remove`. Files in it that Git ignores, such as `.env` and `node_modules`, are deleted **without going to the Trash**. The app lists them before you confirm. The branch stays in the repository.
 
 ### Licence
 

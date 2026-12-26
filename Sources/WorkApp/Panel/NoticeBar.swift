@@ -43,7 +43,7 @@ struct NoticeBar: View {
 
     private var text: String {
         switch notice {
-        case .closed(let name): L("%@ was closed. The branch is still in the repository.", name)
+        case .closed(let name): L("The folder of %@ was removed. The branch is still in the repository.", name)
         case .serverStopped(let name): L("%@ was stopped.", name)
         case .serverStillRunning(let server):
             L("%@ did not stop when asked. Forcing it can lose what it has not saved.", server.name)

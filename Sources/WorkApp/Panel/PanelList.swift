@@ -17,66 +17,112 @@ struct PanelList<Content: View>: View {
     }
 }
 
-struct LinkedRow<Trailing: View>: View {
-    let symbol: String
-    let tint: Color
-    let title: String
-    let context: String?
-    let detail: [String]
-    var note: String?
-    var noteHelp = ""
-    let path: String
-    let open: (() -> Void)?
-    let focus: FocusState<AnyHashable?>.Binding
-    let id: AnyHashable
-    @ViewBuilder let trailing: Trailing
-    @State private var isHovered = false
+struct GroupTitle: View {
+    let text: String
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            if let open {
-                Button(action: open) { summary }.buttonStyle(.plain).focusable(false).accessibilityHint(L("Shows its branch"))
-            } else {
-                summary.accessibilityElement(children: .combine)
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.top, 10)
+            .padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct PanelRow<Trailing: View, Detail: View>: View {
+    let title: String
+    var context: String?
+    let line: String
+    var note: String?
+    var noteHelp = ""
+    let isExpanded: Bool
+    let focus: FocusState<AnyHashable?>.Binding
+    let id: AnyHashable
+    let toggle: () -> Void
+    @ViewBuilder let trailing: Trailing
+    @ViewBuilder let detail: Detail
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 8) {
+                Button(action: animate) { summary }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel([title, context, line, note].compactMap { $0 }.joined(separator: ", "))
+                    .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, toggle)
+                trailing
             }
-            trailing
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .rowFocus(focus, id: id, activate: animate)
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 10) { detail }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.primary.opacity(isHovered && open != nil ? 0.05 : 0)) }
-        .rowFocus(focus, id: id, activate: open)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.primary.opacity(isExpanded ? 0.07 : isHovered ? 0.05 : 0))
+        }
         .onHover { isHovered = $0 }
-        .help((path as NSString).abbreviatingWithTildeInPath)
+        .id(id)
     }
 
     private var summary: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(tint).frame(width: 18).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(title).fontWeight(.semibold).truncationMode(.middle).layoutPriority(1)
-                    if let context { Text(context).foregroundStyle(.secondary).truncationMode(.middle) }
-                    if let note {
-                        Spacer(minLength: 4)
-                        Text(note).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).layoutPriority(2).help(noteHelp)
-                    }
-                }
-                HStack(spacing: 0) {
-                    ForEach(Array(detail.enumerated()), id: \.offset) { index, part in
-                        if index > 0 { Text(verbatim: "  ·  ").layoutPriority(3) }
-                        Text(part).truncationMode(.middle).layoutPriority(index == 1 ? 2 : 0)
-                    }
-                }
-                .font(.subheadline).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(title).fontWeight(.medium).truncationMode(.middle).layoutPriority(1)
+                if let context { Text(context).foregroundStyle(.secondary).truncationMode(.middle) }
             }
-            .lineLimit(1)
-            Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(line).truncationMode(.tail)
+                if let note {
+                    Spacer(minLength: 0)
+                    Text(note).monospacedDigit().layoutPriority(1).help(noteHelp)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
         }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private func animate() { withAnimation(reducesMotion ? nil : .snappy(duration: 0.2)) { toggle() } }
+}
+
+struct PathText: View {
+    let path: String
+
+    var body: some View {
+        Text((path as NSString).abbreviatingWithTildeInPath)
+            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(path).textSelection(.enabled)
     }
 }
 
 extension View {
+    @MainActor
+    func onReveal(_ model: WorkModel, reader: ScrollViewProxy, focus: FocusState<AnyHashable?>.Binding) -> some View {
+        onChange(of: model.revealed, initial: true) { _, revealed in
+            guard let revealed else { return }
+            Task {
+                reader.scrollTo(revealed)
+                focus.wrappedValue = revealed
+                model.finishReveal()
+            }
+        }
+    }
+
     func rowFocus(_ focus: FocusState<AnyHashable?>.Binding, id: AnyHashable, activate: (() -> Void)?) -> some View {
         func press() -> KeyPress.Result {
             activate?()

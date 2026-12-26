@@ -5,12 +5,12 @@ public enum WorkList {
         _ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer],
         agents: [AgentPresence] = []
     ) -> [WorkItem] {
-        groups(states, remote: remote, servers: servers, agents: agents).flatMap(\.active).sorted(by: precedes)
+        groups(states, remote: remote, servers: servers, agents: agents).flatMap(\.items).filter(isInProgress).sorted(by: precedes)
     }
 
     public static func groups(
         _ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer],
-        agents: [AgentPresence] = []
+        agents: [AgentPresence] = [], now: Date = .now
     ) -> [RepositoryGroup] {
         let folders = states.flatMap { $0.branches.compactMap { $0.worktree?.path } }.sorted { $0.count > $1.count }
         func grouped<Value>(_ values: [Value], by directory: (Value) -> String) -> [String: [Value]] {
@@ -34,8 +34,10 @@ public enum WorkList {
                 )
             }.sorted(by: precedes)
             return RepositoryGroup(
-                repository: state.repository, active: items.filter(isInProgress),
-                quiet: items.filter { !isInProgress($0) && $0.branch.worktree != nil }
+                repository: state.repository, attention: items.filter { $0.section == .attention },
+                current: items.filter { isInProgress($0) && $0.section != .attention && !$0.isInactive(at: now) },
+                quiet: items.filter { isQuiet($0) && !$0.isInactive(at: now) },
+                inactive: items.filter { (isInProgress($0) || isQuiet($0)) && $0.isInactive(at: now) }
             )
         }.sorted(by: RepositoryGroup.precedes)
     }
@@ -44,8 +46,10 @@ public enum WorkList {
         path == folder || path.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/")
     }
 
+    private static func isQuiet(_ item: WorkItem) -> Bool { !isInProgress(item) && item.branch.worktree != nil }
+
     private static func isInProgress(_ item: WorkItem) -> Bool {
-        if !item.servers.isEmpty || !item.agents.isEmpty { return true }
+        if item.section == .attention || !item.servers.isEmpty || !item.agents.isEmpty { return true }
         if item.branch.worktree == nil { return !item.isIntegrated }
         return !(item.branch.isDefault && item.nextStep == .nothing)
     }

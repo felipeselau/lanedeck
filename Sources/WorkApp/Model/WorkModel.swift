@@ -42,7 +42,7 @@ final class WorkModel {
     private(set) var groups: [RepositoryGroup] = []
     private(set) var agentRows: [Linked<AgentPresence>] = []
     private(set) var serverRows: [Linked<LocalServer>] = []
-    private(set) var revealed: WorkItem.ID?
+    private(set) var revealed: AnyHashable?
     var tab = Tab.repositories
     private(set) var hasReadAgents = false
     private(set) var hasReadServers = false
@@ -56,14 +56,19 @@ final class WorkModel {
     private(set) var stopping: Set<ProcessIdentity> = []
     var page = Page.list
     var expanded: WorkItem.ID?
+    var expandedAgent: String?
+    var expandedServer: ProcessIdentity?
     var stopRequest: ProcessIdentity?
     var notice: Notice?
 
     var hasGit: Bool { source.hasGit }
+    var attention: [WorkItem] { items.filter { $0.section == .attention } }
+    var looseWaiting: [AgentPresence] { unattached.filter(\.isWaiting) }
     var unattached: [AgentPresence] { agentRows.filter { $0.item == nil }.map(\.value) }
-    var attentionCount: Int { items.count { $0.section == .attention } + unattached.count(where: \.isWaiting) }
+    var attentionCount: Int { attention.count + looseWaiting.count }
 
     @ObservationIgnored private let source: WorkSource
+    @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private var repositories: [Repository] = []
     @ObservationIgnored private var states: [String: RepositoryState] = [:]
     @ObservationIgnored private var remote: [GitHubSlug: [String: RemoteBranch]] = [:]
@@ -78,7 +83,8 @@ final class WorkModel {
     @ObservationIgnored private var visited: Set<String> = []
     @ObservationIgnored private var remoteAt = Date.distantPast
 
-    init(source: WorkSource, preferences: Preferences) {
+    init(source: WorkSource, preferences: Preferences, clock: @escaping () -> Date = { .now }) {
+        self.clock = clock
         self.source = source
         self.preferences = preferences
     }
@@ -279,7 +285,7 @@ final class WorkModel {
 
     private func rebuild() {
         let ordered = repositories.compactMap { states[$0.id] }
-        var board = WorkList.groups(ordered, remote: remote, servers: reading.servers, agents: agents)
+        var board = WorkList.groups(ordered, remote: remote, servers: reading.servers, agents: agents, now: clock())
         let fresh = WorkList.items(ordered, remote: remote, servers: reading.servers, agents: agents)
         if fresh != items { items = fresh }
         let byFolder = Dictionary(board.flatMap(\.items).compactMap { item in item.branch.worktree.map { ($0.path, item) } }) { $1 }
@@ -297,21 +303,49 @@ final class WorkModel {
         if let stopRequest, !reading.servers.contains(where: { $0.identity == stopRequest }) { self.stopRequest = nil }
     }
 
-    func isOpen(_ group: RepositoryGroup) -> Bool { openChoices[group.id] ?? !group.active.isEmpty }
+    func isOpen(_ group: RepositoryGroup) -> Bool { openChoices[group.id] ?? !group.current.isEmpty }
 
     func toggle(_ group: RepositoryGroup) { openChoices[group.id] = !isOpen(group) }
 
+    func showsInactive(_ group: RepositoryGroup) -> Bool { openChoices[Self.inactiveID(group)] ?? false }
+
+    func toggleInactive(_ group: RepositoryGroup) { openChoices[Self.inactiveID(group)] = !showsInactive(group) }
+
+    static func inactiveID(_ group: RepositoryGroup) -> String { "inactive " + group.id }
+
+    func toggle(_ item: WorkItem) {
+        stopRequest = nil
+        expanded = expanded == item.id ? nil : item.id
+    }
+
+    func toggle(_ agent: AgentPresence) { expandedAgent = expandedAgent == agent.rowID ? nil : agent.rowID }
+
+    func toggle(_ server: LocalServer) {
+        stopRequest = nil
+        expandedServer = expandedServer == server.identity ? nil : server.identity
+    }
+
     func reveal(_ item: WorkItem) {
-        if let group = groups.first(where: { $0.id == item.repository.id }), !isOpen(group) { toggle(group) }
+        if let group = groups.first(where: { $0.id == item.repository.id }), !group.attention.contains(where: { $0.id == item.id }) {
+            if !isOpen(group) { toggle(group) }
+            if group.inactive.contains(where: { $0.id == item.id }), !showsInactive(group) { toggleInactive(group) }
+        }
         tab = .repositories
         expanded = item.id
         revealed = item.id
     }
 
+    func reveal(_ agent: AgentPresence) {
+        tab = .agents
+        expandedAgent = agent.rowID
+        revealed = agent.rowID
+    }
+
     func finishReveal() { revealed = nil }
 
     func revealAttention() {
-        if let item = items.first, item.section == .attention { reveal(item) } else { tab = .agents }
+        tab = .repositories
+        revealed = attention.first.map { AnyHashable($0.id) } ?? looseWaiting.first.map { AnyHashable($0.rowID) }
     }
 
     func hide(_ repository: Repository) async {

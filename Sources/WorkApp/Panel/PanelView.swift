@@ -54,7 +54,7 @@ private struct PanelHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if model.attentionCount > 0 {
+            if model.attentionCount > 0, model.tab != .repositories {
                 Button(action: model.revealAttention) {
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).accessibilityHidden(true)
@@ -65,7 +65,7 @@ private struct PanelHeader: View {
                 .buttonStyle(.plain)
                 .help(L("Show what needs you"))
             } else {
-                Text(model.hasLoaded && model.hasReadAgents ? L("Nothing needs you now") : AppIdentity.name).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(model.attentionCount == 0 && model.hasLoaded && model.hasReadAgents ? L("Nothing needs you now") : AppIdentity.name).font(.headline).accessibilityAddTraits(.isHeader)
             }
             Spacer()
             if model.isRefreshing { ProgressView().controlSize(.mini).accessibilityLabel(L("Refreshing")) }
@@ -95,7 +95,7 @@ private struct TabBar: View {
 
     var body: some View {
         Picker(L("View"), selection: $model.tab) {
-            ForEach(WorkModel.Tab.allCases, id: \.self) { tab in Text(verbatim: count(tab).map { "\(title(tab)) \($0)" } ?? title(tab)).tag(tab) }
+            ForEach(WorkModel.Tab.allCases, id: \.self) { Text(title($0)).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -116,14 +116,6 @@ private struct TabBar: View {
         case .repositories: L("Repositories")
         case .agents: L("Agents")
         case .servers: L("Servers")
-        }
-    }
-
-    private func count(_ tab: WorkModel.Tab) -> Int? {
-        switch tab {
-        case .repositories: model.hasLoaded || !model.groups.isEmpty ? model.groups.count : nil
-        case .agents: model.hasReadAgents ? model.agentRows.count : nil
-        case .servers: model.hasReadServers ? model.serverRows.count : nil
         }
     }
 }

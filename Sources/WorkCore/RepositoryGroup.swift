@@ -2,26 +2,32 @@ import Foundation
 
 public struct RepositoryGroup: Equatable, Sendable, Identifiable {
     public var repository: Repository
-    public var active: [WorkItem]
+    public var attention: [WorkItem]
+    public var current: [WorkItem]
     public var quiet: [WorkItem]
+    public var inactive: [WorkItem]
     public var isReadable: Bool
 
-    public init(repository: Repository, active: [WorkItem] = [], quiet: [WorkItem] = [], isReadable: Bool = true) {
+    public init(
+        repository: Repository, attention: [WorkItem] = [], current: [WorkItem] = [], quiet: [WorkItem] = [],
+        inactive: [WorkItem] = [], isReadable: Bool = true
+    ) {
         self.repository = repository
-        self.active = active
+        self.attention = attention
+        self.current = current
         self.quiet = quiet
+        self.inactive = inactive
         self.isReadable = isReadable
     }
 
     public var id: String { repository.id }
-    public var items: [WorkItem] { active + quiet }
-    public var needsAttention: Bool { active.contains { $0.section == .attention } }
+    public var items: [WorkItem] { attention + current + quiet + inactive }
+    public var hasRows: Bool { !(current.isEmpty && quiet.isEmpty && inactive.isEmpty) }
 
     private var lastActivity: Date { items.map(\.lastActivity).max() ?? .distantPast }
 
     public static func precedes(_ left: Self, _ right: Self) -> Bool {
-        if left.needsAttention != right.needsAttention { return left.needsAttention }
-        if left.active.isEmpty != right.active.isEmpty { return right.active.isEmpty }
+        if left.current.isEmpty != right.current.isEmpty { return right.current.isEmpty }
         if left.lastActivity != right.lastActivity { return left.lastActivity > right.lastActivity }
         return (left.repository.name, left.id) < (right.repository.name, right.id)
     }

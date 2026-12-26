@@ -11,7 +11,7 @@ import WorkCore
         preferences.addRoots([URL(fileURLWithPath: "/Users/you/code")])
         let source = SampleWork.source()
         change(source)
-        let model = WorkModel(source: source, preferences: preferences)
+        let model = WorkModel(source: source, preferences: preferences, clock: { SampleWork.now })
         await model.refresh(everything: true)
         return (model, source)
     }
@@ -37,7 +37,7 @@ import WorkCore
     @Test func everyRepositoryIsListedEvenWithNothingInProgress() async {
         let (model, _) = await make()
         #expect(model.groups.map(\.repository.name) == ["storefront", "orders-api", "design-tokens"])
-        #expect(model.groups.last?.active.isEmpty == true)
+        #expect(model.groups.last?.current.isEmpty == true)
         #expect(model.groups.last?.quiet.map(\.branch.name) == ["main"])
         #expect(model.groups.map(model.isOpen) == [true, true, false])
     }
@@ -69,8 +69,13 @@ import WorkCore
             $0.agents = [AgentPresence(kind: .claudeCode, activity: .waiting(.permission), workingDirectory: "/tmp/x", session: "x")]
         }
         #expect(model.attentionCount == 1)
+        model.tab = .servers
         model.revealAttention()
+        #expect(model.tab == .repositories)
+        #expect(model.looseWaiting.map(\.rowID) == ["x"])
+        model.reveal(model.looseWaiting[0])
         #expect(model.tab == .agents)
+        #expect(model.expandedAgent == "x")
         _ = source
     }
 
@@ -89,12 +94,12 @@ import WorkCore
 
     @Test func aRepositoryOpenedByHandStaysOpenWhenWorkStartsInIt() async throws {
         let (model, source) = await make()
-        let quiet = try #require(model.groups.first { $0.active.isEmpty })
+        let quiet = try #require(model.groups.first { $0.current.isEmpty })
         model.toggle(quiet)
         source.agents.append(AgentPresence(kind: .codex, activity: .open, workingDirectory: "/Users/you/code/design-tokens"))
         await model.refreshActivity()
         let busy = try #require(model.groups.first { $0.id == quiet.id })
-        #expect(!busy.active.isEmpty)
+        #expect(!busy.current.isEmpty)
         #expect(model.isOpen(busy))
     }
 
@@ -139,6 +144,33 @@ import WorkCore
         #expect(!model.isRefreshing)
     }
 
+    @Test func whatNeedsYouIsShownOnceAboveTheRepositories() async {
+        let (model, _) = await make()
+        #expect(model.attention.map(\.branch.name) == ["checkout-pix", "cart-drawer"])
+        let below = model.groups.flatMap { $0.current + $0.quiet + $0.inactive }
+        #expect(!below.contains { model.attention.map(\.id).contains($0.id) })
+    }
+
+    @Test func showingAnInactiveBranchOpensItsGroup() async throws {
+        let (model, _) = await make()
+        let group = try #require(model.groups.first { $0.repository.name == "storefront" })
+        #expect(group.inactive.map(\.branch.name) == ["holiday-banner", "old-footer"])
+        #expect(!model.showsInactive(group))
+        model.reveal(group.inactive[0])
+        #expect(model.showsInactive(group))
+        #expect(model.expanded == group.inactive[0].id)
+    }
+
+    @Test func foldingAServerCancelsTheQuestionAboutStoppingIt() async throws {
+        let (model, source) = await make()
+        let server = try #require(model.serverRows.first?.value)
+        model.toggle(server)
+        model.stopRequest = server.identity
+        model.toggle(server)
+        #expect(model.stopRequest == nil)
+        #expect(source.log.isEmpty)
+    }
+
     @Test func aHiddenRepositoryStaysHiddenUntilShownAgain() async throws {
         let (model, _) = await make()
         let repository = try #require(model.groups.first?.repository)
@@ -167,7 +199,7 @@ import WorkCore
             guard repository.name == "orders-api" else { return }
             for await _ in gate {}
         }
-        let model = WorkModel(source: source, preferences: preferences)
+        let model = WorkModel(source: source, preferences: preferences, clock: { SampleWork.now })
         let loading = Task { await model.refresh(everything: true) }
         for _ in 0..<500 where model.items.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!model.items.isEmpty)
@@ -280,7 +312,7 @@ import WorkCore
     @Test func signedOutStillShowsLocalWork() async {
         let (model, _) = await make { $0.gitHubAccess = .signedOut; $0.problem = .signedOut }
         #expect(model.access == .signedOut)
-        #expect(model.items.count == 6)
+        #expect(model.items.count == 8)
         #expect(model.items.allSatisfy { $0.remote == nil })
     }
 

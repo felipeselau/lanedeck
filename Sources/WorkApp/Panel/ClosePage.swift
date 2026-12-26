@@ -25,7 +25,7 @@ struct ClosePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(isAllowed ? L("Close %@?", StepText.title(request.item)) : L("%@ cannot be closed yet", StepText.title(request.item)))
+                Text(isAllowed ? L("Remove the folder of %@?", StepText.title(request.item)) : L("The folder of %@ cannot be removed yet", StepText.title(request.item)))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)

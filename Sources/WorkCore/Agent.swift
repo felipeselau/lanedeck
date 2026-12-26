@@ -23,6 +23,8 @@ public enum AgentActivity: Hashable, Sendable {
     case open
 }
 
+public enum AgentGroup: CaseIterable, Sendable { case waiting, working, unknown }
+
 public struct AgentPresence: Hashable, Sendable {
     public var kind: AgentKind
     public var activity: AgentActivity
@@ -44,6 +46,14 @@ public struct AgentPresence: Hashable, Sendable {
     }
 
     public var rowID: String { session ?? "\(kind) \(pid.map(String.init) ?? workingDirectory)" }
+
+    public var group: AgentGroup {
+        switch activity {
+        case .waiting: .waiting
+        case .working: .working
+        case .idle, .open: .unknown
+        }
+    }
 
     public var isWaiting: Bool { if case .waiting = activity { true } else { false } }
 

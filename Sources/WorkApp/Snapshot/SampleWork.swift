@@ -32,6 +32,8 @@ enum SampleWork {
                             $0.worktree?.changed = 7
                             $0.unpushed = 2
                         },
+                        branch("holiday-banner", "h8", "Try a banner on the home page", hours: 600, nil),
+                        branch("old-footer", "i9", "Move the links to columns", hours: 900, "/Users/you/code/storefront-footer"),
                         branch("search-filters", "d4", "Filter by size and colour", hours: 50, "/Users/you/code/storefront-search"),
                     ]
                 ),

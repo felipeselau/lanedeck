@@ -6,100 +6,22 @@ struct WorkRow: View {
     let model: WorkModel
     let actions: PanelActions
     let now: Date
-    var focus: FocusState<AnyHashable?>.Binding
-    @State private var isHovered = false
-    private var shown: [LocalServer] { ServerList.withoutHelpers(item.servers) }
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    var needsYou = false
+    let focus: FocusState<AnyHashable?>.Binding
 
     private var isExpanded: Bool { model.expanded == item.id }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 8) {
-                Button(action: toggle) { summary }
-                    .buttonStyle(.plain)
-                    .focusable(false)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(spoken)
-                    .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction(.default, toggle)
-                if let server = shown.first, let port = server.ports.first { PortButton(server: server, port: port, visit: actions.visit) }
+        PanelRow(
+            title: StepText.title(item), context: needsYou ? item.repository.name : nil, line: StepText.sentence(item),
+            isExpanded: isExpanded, focus: focus, id: item.id, toggle: { model.toggle(item) }
+        ) {
+            if needsYou {
+                Button(isExpanded ? L("Hide") : L("See")) { model.toggle(item) }.controlSize(.small).accessibilityHidden(true)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .rowFocus(focus, id: item.id, activate: toggle)
-            if isExpanded {
-                WorkDetail(item: item, model: model, actions: actions)
-                    .padding(.leading, 36)
-                    .padding(.trailing, 10)
-                    .padding(.bottom, 10)
-            }
+        } detail: {
+            WorkDetail(item: item, model: model, actions: actions, now: now)
         }
-        .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.primary.opacity(isExpanded ? 0.07 : isHovered ? 0.05 : 0))
-        }
-        .onHover { isHovered = $0 }
-    }
-
-    private var summary: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: StepText.symbol(item.nextStep))
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(tint)
-                .frame(width: 18)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(StepText.title(item)).fontWeight(.semibold).truncationMode(.middle)
-                }
-                .lineLimit(1)
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(StepText.sentence(item)).foregroundStyle(.primary).layoutPriority(1)
-                    Text(([""] + StepText.facts(item) + [StepText.age(item.lastActivity, now: now)]).joined(separator: "  ·  "))
-                        .foregroundStyle(.secondary)
-                }
-                .font(.subheadline)
-                .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .contentShape(Rectangle())
-    }
-
-    private var tint: Color {
-        switch item.nextStep {
-        case .fixChecks, .resolveConflicts: .red
-        case .answerAgent, .finishOperation, .answerReview, .updateBranch: .orange
-        case .merge: .green
-        default: .secondary
-        }
-    }
-
-    private var spoken: String {
-        ([StepText.title(item), item.repository.name, StepText.sentence(item)] + StepText.facts(item)
-            + shown.flatMap { server in server.ports.map { L("%@ on port %@", server.name, String($0)) } }).joined(separator: ", ")
-    }
-
-    private func toggle() {
-        withAnimation(reducesMotion ? nil : .snappy(duration: 0.2)) { model.expanded = isExpanded ? nil : item.id }
-    }
-}
-
-struct PortButton: View {
-    let server: LocalServer
-    let port: Int
-    let visit: (URL) -> Void
-
-    var body: some View {
-        Button { server.address(port: port).map(visit) } label: {
-            Text(verbatim: ":\(port)").font(.subheadline.monospacedDigit().weight(.medium))
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .controlSize(.small)
-        .help(L("Open %@ in the browser", "localhost:\(port)"))
-        .accessibilityLabel(L("Open %@ in the browser", "localhost:\(port)"))
     }
 }
 
@@ -107,21 +29,21 @@ private struct WorkDetail: View {
     let item: WorkItem
     let model: WorkModel
     let actions: PanelActions
+    let now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        Group {
+            Text((StepText.facts(item) + [StepText.age(item.lastActivity, now: now)]).joined(separator: "  ·  "))
+                .fixedSize(horizontal: false, vertical: true)
             if !item.branch.lastSubject.isEmpty {
                 Text(item.branch.lastSubject).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             if case .fixChecks(let names) = item.nextStep, names.count > 1 {
                 Text(names.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(2)
             }
-            if let path = item.branch.worktree?.path {
-                Text((path as NSString).abbreviatingWithTildeInPath)
-                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(path).textSelection(.enabled)
-            }
+            if let path = item.branch.worktree?.path { PathText(path: path) }
             if item.agents.count > 1 || item.agents.contains(where: { !StepText.sentence(item).hasPrefix($0.kind.name) }) {
-                ForEach(Array(item.agents.enumerated()), id: \.offset) { Label(StepText.presence($0.element), systemImage: "sparkles") }
+                ForEach(Array(item.agents.enumerated()), id: \.offset) { Text(StepText.presence($0.element)) }
             }
             ForEach(Array(item.agents.filter { $0.session != nil }.enumerated()), id: \.offset) { UsageLine(agent: $0.element) }
             ForEach(ServerList.withoutHelpers(item.servers)) { ServerLine(server: $0, model: model, visit: actions.visit) }
@@ -133,13 +55,11 @@ private struct WorkDetail: View {
                 if let link = item.gitHubLink { Button(title(link)) { actions.visit(link.url) }.help(link.url.absoluteString) }
                 Spacer(minLength: 0)
                 if item.nextStep == .close {
-                    Button(L("Close…")) { Task { await model.askToClose(item) } }.help(L("Remove this branch's folder"))
+                    Button(L("Remove Folder…")) { Task { await model.askToClose(item) } }.help(L("Remove this branch's folder"))
                 }
             }
             .controlSize(.small)
         }
-        .font(.subheadline)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func title(_ link: WorkItem.GitHubLink) -> String {
@@ -151,13 +71,13 @@ private struct WorkDetail: View {
     }
 }
 
-private struct UsageLine: View {
+struct UsageLine: View {
     let agent: AgentPresence
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let usage = agent.usage {
-                Text(usage.estimatedDollars.map { L("%@ at API prices", StepText.dollars($0)) } ?? L("Cost unavailable"))
+                Text(usage.estimatedDollars.map { StepText.cost($0) } ?? L("Cost unavailable"))
                 Text(tokens(usage.tokens)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(L("Token use unavailable")).foregroundStyle(.secondary)
@@ -183,10 +103,22 @@ private struct ServerLine: View {
     let visit: (URL) -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(server.name).fontWeight(.medium)
+            ServerDetail(server: server, model: model, visit: visit)
+        }
+    }
+}
+
+struct ServerDetail: View {
+    let server: LocalServer
+    let model: WorkModel
+    let visit: (URL) -> Void
+
+    var body: some View {
         HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(server.name).fontWeight(.medium)
                     ForEach(server.ports.prefix(3), id: \.self) { port in
                         Button("localhost:\(String(port))") { server.address(port: port).map(visit) }.buttonStyle(.link)
                     }
@@ -200,7 +132,6 @@ private struct ServerLine: View {
             StopControl(server: server, model: model)
         }
     }
-
 }
 
 struct StopControl: View {

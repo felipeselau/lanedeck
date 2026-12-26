@@ -87,6 +87,7 @@ public struct GitHubReader: Sendable {
 ## WorkCore decisions
 
 ```swift
-public enum WorkList { public static func items(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer], agents: [AgentPresence]) -> [WorkItem] }
+public enum WorkList { public static func items(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer], agents: [AgentPresence]) -> [WorkItem]
+    public static func groups(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer], agents: [AgentPresence], now: Date) -> [RepositoryGroup] }
 extension WorkItem { public var nextStep: NextStep; public var section: WorkSection }
 ```

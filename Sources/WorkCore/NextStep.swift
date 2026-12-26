@@ -67,6 +67,11 @@ extension WorkItem {
 
     public var lastActivity: Date { max(branch.lastCommit, branch.worktree?.lastEdit ?? .distantPast) }
 
+    public func isInactive(at now: Date) -> Bool {
+        section != .attention && agents.isEmpty && servers.isEmpty && (branch.worktree?.uncommitted ?? 0) == 0
+            && now.timeIntervalSince(lastActivity) > 14 * 24 * 60 * 60
+    }
+
     public var nextStep: NextStep {
         for agent in agents { if case .waiting(let reason) = agent.activity { return .answerAgent(agent.kind, reason) } }
         let step = branchStep

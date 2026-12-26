@@ -15,7 +15,7 @@ enum StepText {
         case .answerReview: L("Changes requested")
         case .updateBranch: L("Conflicts with the base branch")
         case .merge: L("Ready to merge")
-        case .close: L("Merged, can be closed")
+        case .close: L("Merged, folder can be removed")
         case .switchBack: L("Merged, this folder is still on it")
         case .commit(let count): L(count, one: "1 change to commit", many: "%d changes to commit")
         case .push(let count): L(count, one: "1 commit to push", many: "%d commits to push")
@@ -32,32 +32,6 @@ enum StepText {
         }
     }
 
-    static func symbol(_ step: NextStep) -> String {
-        switch step {
-        case .answerAgent: "bubble.left.and.exclamationmark.bubble.right.fill"
-        case .agentWorking: "sparkles"
-        case .endAgent: "checkmark.circle"
-        case .resolveConflicts, .updateBranch: "exclamationmark.triangle.fill"
-        case .finishOperation: "arrow.triangle.2.circlepath"
-        case .fixChecks: "xmark.octagon.fill"
-        case .answerReview: "text.bubble.fill"
-        case .merge: "checkmark.circle.fill"
-        case .close, .switchBack: "checkmark.circle"
-        case .commit: "pencil"
-        case .push: "arrow.up"
-        case .pull: "arrow.down"
-        case .waitChecks: "clock"
-        case .waitReview: "person.crop.circle"
-        case .finishDraft: "circle.dashed"
-        case .reopenOrDrop: "xmark.circle"
-        case .openPullRequest: "arrow.up.forward"
-        case .start: "circle"
-        case .chooseBranch: "questionmark.circle"
-        case .addRemote: "laptopcomputer"
-        case .nothing: "minus"
-        }
-    }
-
     static func facts(_ item: WorkItem) -> [String] {
         var facts: [String] = []
         let uncommitted = item.branch.worktree?.uncommitted ?? 0
@@ -68,14 +42,12 @@ enum StepText {
             facts.append(L(item.unpushed, one: "1 commit to push", many: "%d commits to push"))
         }
         if let agent = item.agents.first, !mentionsAgent(item.nextStep) { facts.append(presence(agent)) }
-        if let dollars = item.agentUsage?.estimatedDollars { facts.append(self.dollars(dollars)) }
         if let number = item.pullRequest?.number { facts.append("#\(number)") }
         return facts
     }
 
-    static func dollars(_ value: Double) -> String {
-        let amount = value.formatted(.number.precision(.fractionLength(2)).locale(L10n.locale))
-        return "≈ US$ \(amount)"
+    static func cost(_ dollars: Double) -> String {
+        L("estimated cost US$ %@", dollars.formatted(.number.precision(.fractionLength(2)).locale(L10n.locale)))
     }
 
     static func denied(_ folders: [String]) -> String {
@@ -119,14 +91,6 @@ enum StepText {
         let memory = usage.memory.formatted(.byteCount(style: .memory).locale(L10n.locale))
         guard let cpu = usage.cpu else { return memory }
         return "\(L("CPU")) \((cpu / 100).formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale))), \(memory)"
-    }
-
-    static func section(_ section: WorkSection) -> String {
-        switch section {
-        case .attention: L("Needs You")
-        case .progress: L("In Progress")
-        case .closable: L("Can Be Closed")
-        }
     }
 
     static func blocker(_ blocker: CloseBlocker) -> String {

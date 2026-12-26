@@ -2,7 +2,9 @@
 
 - **Root**: an extra folder the person chose. The home folder is always searched.
 - **Personal folders**: Desktop, Documents, Downloads and iCloud Drive. macOS asks before an app reads them, so they are searched only after the person includes them.
-- **Repository group**: one repository in the first tab, with its lanes in progress and its quiet worktrees.
+- **Repository group**: one repository in the first tab, with its lanes in progress, its quiet worktrees and its inactive branches.
+- **Needs you**: the block above the repositories. It holds every lane whose next step only the person can take, and loose agents that wait. A lane in it is not repeated below.
+- **Inactive**: a branch with no commit or edit for more than two weeks. Never one that needs the person, has an agent or a server, or has changes that are not committed.
 - **Loose agent or server**: one whose folder belongs to no known branch.
 - **Repository**: one Git object store, however many worktrees it has.
 - **Main worktree**: the folder that holds the repository itself. It can never be closed.
@@ -11,11 +13,11 @@
 - **Integrated**: the branch's own commits are in the default branch on the remote, or its pull request was merged with exactly this last commit. A branch that never had its own commits is **unstarted**, not integrated.
 - **Server**: a process of this person that listens on a TCP port and whose working directory is inside a worktree.
 - **Tool process**: an editor, agent or language server that listens on a port. It is never shown as a server and never stopped.
-- **Agent**: a coding agent, such as Claude Code or Codex, whose working directory is inside a worktree. It is working, waiting for the person, idle, or just open when its activity cannot be known.
+- **Agent**: a coding agent, such as Claude Code or Codex, whose working directory is inside a worktree. It is working, waiting for the person, idle, or just open when its activity cannot be known. The panel says working or waiting only when the agent itself reports it.
 - **In use**: a worktree with an agent in it. It is always a work item and can never be closed.
 - **Lane**: the line of a work item in the panel. In Portuguese: raia.
 - **Usage**: the tokens an agent session used, and what they would cost at the API list price. Always an estimate, never a bill.
 - **Next step**: the one thing that is left for a work item. It decides the sentence and the section.
-- **Close**: stop the item's servers and remove its linked worktree. The branch itself stays in the repository.
+- **Close**: stop the item's servers and remove its linked worktree. The panel calls it "Remove folder", in Portuguese "Remover pasta". The branch itself stays in the repository.
 - **Blocker**: a fact that makes closing impossible.
 - **Close review**: everything found about a worktree just before closing, shown to the person and checked again before acting.

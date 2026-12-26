@@ -36,8 +36,20 @@ enum Snapshot {
             model.groups.prefix(2).forEach(model.toggle)
         },
         Scene(name: "servers") { model, _ in model.tab = .servers },
+        Scene(name: "agents-open") { model, _ in
+            model.tab = .agents
+            model.expandedAgent = model.agentRows.first?.value.rowID
+        },
+        Scene(name: "panel-inactive") { model, _ in
+            if let group = model.groups.first(where: { !$0.inactive.isEmpty }) { model.toggleInactive(group) }
+        },
+        Scene(name: "servers-open") { model, _ in
+            model.tab = .servers
+            model.expandedServer = model.serverRows.first?.value.identity
+        },
         Scene(name: "servers-stop") { model, _ in
             model.tab = .servers
+            model.expandedServer = model.serverRows.first?.value.identity
             model.stopRequest = model.serverRows.first?.value.identity
         },
         Scene(name: "empty") { model, source in
@@ -84,7 +96,7 @@ enum Snapshot {
         defer { store.removePersistentDomain(forName: suite) }
         if scene.isSettings { store.set(["/Volumes/Work"], forKey: "roots") }
         let source = SampleWork.source()
-        let model = WorkModel(source: source, preferences: Preferences(store: store))
+        let model = WorkModel(source: source, preferences: Preferences(store: store), clock: { SampleWork.now })
         if scene.loads { await model.refresh(everything: true) }
         await scene.prepare(model, source)
         let isDark = look == .darkAqua

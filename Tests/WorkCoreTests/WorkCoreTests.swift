@@ -239,3 +239,57 @@ private func server(_ directory: String, port: Int = 3000) -> LocalServer {
         #expect(ServerList.withoutHelpers(all).count == 2)
     }
 }
+
+@Suite struct BoardTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let repository = Repository(commonDirectory: "/r/.git", name: "r")
+
+    private func branch(_ name: String, days: Double, changed: Int = 0, conflicted: Int = 0, folder: Bool = true) -> BranchState {
+        BranchState(
+            name: name, head: name, lastCommit: now.addingTimeInterval(-days * 86400),
+            worktree: folder ? WorktreeState(path: "/r-\(name)", isMain: false, changed: changed, conflicted: conflicted) : nil
+        )
+    }
+
+    private func group(_ branches: [BranchState], servers: [LocalServer] = [], agents: [AgentPresence] = []) -> RepositoryGroup {
+        let state = RepositoryState(repository: repository, defaultBranch: "main", hasRemote: true, branches: branches)
+        return WorkList.groups([state], remote: [:], servers: servers, agents: agents, now: now)[0]
+    }
+
+    @Test func onlyMoreThanTwoWeeksWithoutActivityIsInactive() {
+        let found = group([branch("recent", days: 13.9), branch("old", days: 14.1), branch("older", days: 40, folder: false)])
+        #expect(found.current.map(\.branch.name) == ["recent"])
+        #expect(found.inactive.map(\.branch.name) == ["old", "older"])
+    }
+
+    @Test func anOldBranchThatStillMattersIsNeverFoldedAway() {
+        let server = LocalServer(
+            identity: ProcessIdentity(pid: 1, startSeconds: 1, startMicroseconds: 0, command: "vite"), name: "vite", ports: [1],
+            workingDirectory: "/r-served", usage: ServerUsage(cpu: nil, memory: 0)
+        )
+        let found = group(
+            [
+                branch("unsaved", days: 40, changed: 1), branch("served", days: 41), branch("agent", days: 42),
+                branch("conflict", days: 43, conflicted: 1), branch("old", days: 44),
+            ],
+            servers: [server], agents: [AgentPresence(kind: .codex, activity: .open, workingDirectory: "/r-agent/src")]
+        )
+        #expect(found.current.map(\.branch.name) == ["unsaved", "served", "agent"])
+        #expect(found.attention.map(\.branch.name) == ["conflict"])
+        #expect(found.inactive.map(\.branch.name) == ["old"])
+    }
+
+    @Test func aRecentEditKeepsAnOldBranchInView() {
+        var edited = branch("edited", days: 40)
+        edited.worktree?.lastEdit = now.addingTimeInterval(-3600)
+        #expect(group([edited]).inactive.isEmpty)
+    }
+
+    @Test func anAgentIsOnlyWorkingOrWaitingWhenItSaysSo() {
+        func side(_ activity: AgentActivity) -> AgentGroup { AgentPresence(kind: .codex, activity: activity, workingDirectory: "/r").group }
+        #expect(side(.waiting(.permission)) == .waiting)
+        #expect(side(.working) == .working)
+        #expect(side(.idle) == .unknown)
+        #expect(side(.open) == .unknown)
+    }
+}
