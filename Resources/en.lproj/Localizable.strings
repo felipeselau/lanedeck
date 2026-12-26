@@ -1,10 +1,11 @@
 "%@ asks for permission" = "%@ asks for permission";
 "%@ did not stop when asked. Forcing it can lose what it has not saved." = "%@ did not stop when asked. Forcing it can lose what it has not saved.";
-"%@ is idle" = "%@ is idle";
 "%@ is open" = "%@ is open";
 "%@ is using this folder. End that session first." = "%@ is using this folder. End that session first.";
 "%@ is waiting for you" = "%@ is waiting for you";
 "%@ is working" = "%@ is working";
+"%@ stopped" = "%@ stopped";
+"%@ stopped with an error" = "%@ stopped with an error";
 "%@ tokens" = "%@ tokens";
 "%@ was stopped." = "%@ was stopped.";
 "%d branches in progress" = "%d branches in progress";
@@ -105,6 +106,7 @@
 "No server is open" = "No server is open";
 "None found, Finder is used" = "None found, Finder is used";
 "Not checked yet" = "Not checked yet";
+"Not checked yet: %@" = "Not checked yet: %@";
 "Not on a branch" = "Not on a branch";
 "Not saved" = "Not saved";
 "Not signed in" = "Not signed in";
@@ -169,6 +171,8 @@
 "Stop" = "Stop";
 "Stop Server and Remove Folder" = "Stop Server and Remove Folder";
 "Stop this server?" = "Stop this server?";
+"Stopped" = "Stopped";
+"Stopped with an Error" = "Stopped with an Error";
 "Stopping" = "Stopping";
 "Stops %@" = "Stops %@";
 "Stop…" = "Stop…";
@@ -179,6 +183,7 @@
 "The folder is not on a branch, so its commits could be lost." = "The folder is not on a branch, so its commits could be lost.";
 "The folder of %@ cannot be removed yet" = "The folder of %@ cannot be removed yet";
 "The folder of %@ was removed. The branch is still in the repository." = "The folder of %@ was removed. The branch is still in the repository.";
+"The main project does not change" = "The main project does not change";
 "The repository has no remote, so its commits exist only on this Mac." = "The repository has no remote, so its commits exist only on this Mac.";
 "The server changed since it was shown, so nothing was stopped. Look at the list again." = "The server changed since it was shown, so nothing was stopped. Look at the list again.";
 "The worktree is locked in Git." = "The worktree is locked in Git.";
@@ -202,6 +207,7 @@
 "Your home folder is always searched. macOS asks for permission for the folders above. Removing a folder from the list deletes nothing." = "Your home folder is always searched. macOS asks for permission for the folders above. Removing a folder from the list deletes nothing.";
 "Your home folder was searched, except Desktop, Documents, Downloads and iCloud Drive, which need your permission." = "Your home folder was searched, except Desktop, Documents, Downloads and iCloud Drive, which need your permission.";
 "Your home folder was searched. Choose a folder if your code is somewhere else." = "Your home folder was searched. Choose a folder if your code is somewhere else.";
+"agents" = "agents";
 "cache read %@" = "cache read %@";
 "cache written %@" = "cache written %@";
 "estimated cost US$ %@" = "estimated cost US$ %@";
@@ -210,4 +216,5 @@
 "now" = "now";
 "output %@" = "output %@";
 "port %@" = "port %@";
+"repositories" = "repositories";
 "{app} Settings" = "{app} Settings";

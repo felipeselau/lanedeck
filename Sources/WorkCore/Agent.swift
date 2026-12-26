@@ -20,10 +20,21 @@ public enum AgentActivity: Hashable, Sendable {
     case working
     case waiting(Reason)
     case idle
+    case failed
     case open
 }
 
-public enum AgentGroup: CaseIterable, Sendable { case waiting, working, unknown }
+public enum AgentGroup: CaseIterable, Sendable { case waiting, working, failed, stopped, unknown }
+
+public struct AgentReading: Equatable, Sendable {
+    public var agents: [AgentPresence]
+    public var isComplete: Bool
+
+    public init(agents: [AgentPresence], isComplete: Bool = true) {
+        self.agents = agents
+        self.isComplete = isComplete
+    }
+}
 
 public struct AgentPresence: Hashable, Sendable {
     public var kind: AgentKind
@@ -51,7 +62,9 @@ public struct AgentPresence: Hashable, Sendable {
         switch activity {
         case .waiting: .waiting
         case .working: .working
-        case .idle, .open: .unknown
+        case .failed: .failed
+        case .idle: .stopped
+        case .open: .unknown
         }
     }
 
@@ -61,8 +74,9 @@ public struct AgentPresence: Hashable, Sendable {
         switch activity {
         case .waiting: 0
         case .working: 1
-        case .idle: 2
-        case .open: 3
+        case .failed: 2
+        case .idle: 3
+        case .open: 4
         }
     }
 }

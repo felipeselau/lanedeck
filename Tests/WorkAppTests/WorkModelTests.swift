@@ -237,6 +237,72 @@ import WorkCore
         #expect(model.areAllHidden)
     }
 
+    @Test func theAnswerAboutAFolderNoLongerAskedForIsIgnored() async throws {
+        let (model, source) = await make()
+        let first = try finished(model)
+        let second = try #require(model.items.first { $0.branch.name == "cart-drawer" })
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        source.beforeReview = { item in
+            guard item.id == first.id else { return }
+            for await _ in gate { break }
+        }
+        let slow = Task { await model.askToClose(first) }
+        while source.log.isEmpty { await Task.yield() }
+        model.cancelClose()
+        await model.askToClose(second)
+        open.yield()
+        await slow.value
+        guard case .close(let request) = model.page else { Issue.record("expected a question"); return }
+        #expect(request.item.id == second.id)
+    }
+
+    @Test func aPendingAnswerDoesNotReplaceTheNextQuestion() async throws {
+        let (model, source) = await make()
+        let first = try finished(model)
+        let second = try #require(model.items.first { $0.branch.name == "cart-drawer" })
+        let (firstGate, openFirst) = AsyncStream.makeStream(of: Void.self)
+        let (secondGate, openSecond) = AsyncStream.makeStream(of: Void.self)
+        source.beforeReview = { item in for await _ in item.id == first.id ? firstGate : secondGate { break } }
+        let one = Task { await model.askToClose(first) }
+        while source.log.count < 1 { await Task.yield() }
+        model.cancelClose()
+        let two = Task { await model.askToClose(second) }
+        while source.log.count < 2 { await Task.yield() }
+        openFirst.yield()
+        await one.value
+        #expect(model.page == .reviewing(second))
+        openSecond.yield()
+        await two.value
+    }
+
+    @Test func nothingNeedsYouIsOnlySaidWhenEverySourceAnswered() async {
+        func quiet(_ source: SampleSource) {
+            source.agents = []
+            source.states.removeFirst()
+        }
+        let (calm, _) = await make(quiet)
+        #expect(calm.attentionCount == 0)
+        #expect(calm.unchecked.isEmpty)
+        #expect(await make { quiet($0); $0.areAgentsRead = false }.0.unchecked == [.agents])
+        #expect(await make { quiet($0); $0.problem = .offline }.0.unchecked == [.gitHub])
+        #expect(await make { quiet($0); $0.gitHubAccess = .notInstalled }.0.unchecked == [.gitHub])
+        let (local, _) = await make { quiet($0); $0.states = [$0.states[1]]; $0.problem = .offline }
+        #expect(local.unchecked.isEmpty)
+        let fresh = WorkModel(source: SampleWork.source(), preferences: Preferences(store: UserDefaults(suiteName: "test-\(UUID().uuidString)")!))
+        #expect(fresh.unchecked.contains(.repositories))
+        #expect(fresh.unchecked.contains(.agents))
+        #expect(StepText.attention(fresh) != StepText.attention(calm))
+    }
+
+    @Test func agentsThatWaitComeBeforeEverythingElse() async {
+        let loose = AgentPresence(kind: .claudeCode, activity: .waiting(.input), workingDirectory: "/elsewhere", session: "x")
+        let (model, _) = await make { $0.agents.append(loose) }
+        #expect(model.waiting.map(\.branch.name) == ["checkout-pix"])
+        #expect(model.looseWaiting.map(\.rowID) == ["x"])
+        #expect(model.blocked.map(\.branch.name) == ["cart-drawer"])
+        #expect(model.attentionCount == 3)
+    }
+
     @Test func choicesOfWhatToShowAreKept() {
         let store = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
         func choices() -> [Bool] {

@@ -69,6 +69,7 @@ struct ClosePage: View {
                 Fact(symbol: "stop.circle", title: L("Stops %@", server.name), detail: server.ports.map { "localhost:\($0)" }.joined(separator: ", "))
             }
             Fact(symbol: "folder.badge.minus", title: L("Removes the folder"), detail: (request.review.path as NSString).abbreviatingWithTildeInPath)
+            Fact(symbol: "checkmark.shield", title: L("The main project does not change"), detail: StepText.short(request.item.repository.folder))
             if !request.review.ignored.isEmpty { ignored }
             if !request.tools.isEmpty {
                 Fact(symbol: "exclamationmark.triangle", title: L("Still open in this folder"), detail: names(request.tools))
@@ -88,7 +89,7 @@ struct ClosePage: View {
             )
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(request.review.ignored, id: \.self) { entry in
+                    ForEach(request.review.ignoredFilesFirst, id: \.self) { entry in
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.path).lineLimit(1).truncationMode(.middle).help(entry.path)
                             Spacer()

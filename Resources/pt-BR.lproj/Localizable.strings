@@ -1,10 +1,11 @@
 "%@ asks for permission" = "%@ pede permissão";
 "%@ did not stop when asked. Forcing it can lose what it has not saved." = "%@ não parou quando foi pedido. Forçar pode perder o que ele não salvou.";
-"%@ is idle" = "%@ está ocioso";
 "%@ is open" = "%@ está aberto";
 "%@ is using this folder. End that session first." = "%@ está usando esta pasta. Encerre essa sessão primeiro.";
 "%@ is waiting for you" = "%@ espera você";
 "%@ is working" = "%@ está trabalhando";
+"%@ stopped" = "%@ parou";
+"%@ stopped with an error" = "%@ parou com erro";
 "%@ tokens" = "%@ tokens";
 "%@ was stopped." = "%@ foi parado.";
 "%d branches in progress" = "%d branches em andamento";
@@ -105,6 +106,7 @@
 "No server is open" = "Nenhum servidor aberto";
 "None found, Finder is used" = "Nenhum encontrado, abre no Finder";
 "Not checked yet" = "Ainda não verificado";
+"Not checked yet: %@" = "Ainda não verificado: %@";
 "Not on a branch" = "Fora de uma branch";
 "Not saved" = "Não salvo";
 "Not signed in" = "Sem login";
@@ -169,6 +171,8 @@
 "Stop" = "Parar";
 "Stop Server and Remove Folder" = "Parar Servidor e Remover Pasta";
 "Stop this server?" = "Parar este servidor?";
+"Stopped" = "Parados";
+"Stopped with an Error" = "Parados com erro";
 "Stopping" = "Parando";
 "Stops %@" = "Para %@";
 "Stop…" = "Parar…";
@@ -179,6 +183,7 @@
 "The folder is not on a branch, so its commits could be lost." = "A pasta está fora de uma branch, então seus commits poderiam se perder.";
 "The folder of %@ cannot be removed yet" = "A pasta de %@ ainda não pode ser removida";
 "The folder of %@ was removed. The branch is still in the repository." = "A pasta de %@ foi removida. A branch continua no repositório.";
+"The main project does not change" = "O projeto principal não muda";
 "The repository has no remote, so its commits exist only on this Mac." = "O repositório não tem remoto, então os commits só existem neste Mac.";
 "The server changed since it was shown, so nothing was stopped. Look at the list again." = "O servidor mudou desde que foi mostrado, então nada foi parado. Confira a lista de novo.";
 "The worktree is locked in Git." = "A worktree está bloqueada no Git.";
@@ -202,6 +207,7 @@
 "Your home folder is always searched. macOS asks for permission for the folders above. Removing a folder from the list deletes nothing." = "A pasta pessoal é sempre verificada. O macOS pede permissão para as pastas acima. Remover uma pasta da lista não apaga nada.";
 "Your home folder was searched, except Desktop, Documents, Downloads and iCloud Drive, which need your permission." = "A pasta pessoal foi verificada, menos Mesa, Documentos, Downloads e iCloud Drive, que precisam da sua permissão.";
 "Your home folder was searched. Choose a folder if your code is somewhere else." = "A pasta pessoal foi verificada. Escolha uma pasta se o código estiver em outro lugar.";
+"agents" = "agentes";
 "cache read %@" = "cache lido %@";
 "cache written %@" = "cache gravado %@";
 "estimated cost US$ %@" = "custo estimado US$ %@";
@@ -210,4 +216,5 @@
 "now" = "agora";
 "output %@" = "saída %@";
 "port %@" = "porta %@";
+"repositories" = "repositórios";
 "{app} Settings" = "Ajustes do {app}";

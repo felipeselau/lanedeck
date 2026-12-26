@@ -4,6 +4,7 @@ import WorkCore
 public struct GitReader: Sendable {
     let runner: GitRunner
     let patches = PatchCache()
+    let counts = AnswerCache<Int>()
 
     public init?(git: URL? = nil) { self.init(git: git, inherited: [:]) }
 
@@ -32,9 +33,9 @@ public struct GitReader: Sendable {
 
         let open = Set(entries.compactMap(\.branch))
         let recent = Date().addingTimeInterval(-30 * 24 * 60 * 60)
-        let listed = snapshot.locals.filter {
-            open.contains($0.name) || ($0.date >= recent && $0.name != snapshot.defaultBranch)
-        }
+        let loose = snapshot.locals.filter { !open.contains($0.name) && $0.name != snapshot.defaultBranch }
+        let listed = snapshot.locals.filter { open.contains($0.name) } + loose.filter { $0.date >= recent }
+            + (try await history.withLocalCommits(among: loose.filter { $0.date < recent }))
         let integrations = try await history.integrations(of: listed)
         let shown = listed.filter { open.contains($0.name) || integrations[$0.fullName] != .integrated }
         let unpushed = try await withThrowingTaskGroup(of: (String, Int).self) { group in
@@ -75,7 +76,7 @@ public struct GitReader: Sendable {
     }
 
     func history(of repository: Repository, _ snapshot: GitSnapshot, cache: PatchCache? = nil) -> GitHistory {
-        GitHistory(runner: runner, directory: repository.commonDirectory, snapshot: snapshot, cache: cache ?? patches)
+        GitHistory(runner: runner, directory: repository.commonDirectory, snapshot: snapshot, cache: cache ?? patches, counts: cache == nil ? counts : AnswerCache())
     }
 
     func isPresent(_ entry: WorktreeEntry, in repository: Repository) -> Bool {

@@ -49,6 +49,18 @@ enum Snapshot {
             model.shown.forEach { if model.isOpen($0) { model.toggle($0) } }
             model.toggleOthers()
         },
+        Scene(name: "unchecked") { model, source in
+            source.areAgentsRead = false
+            source.problem = .offline
+            source.agents = []
+            source.states = Array(source.states.dropFirst())
+            await model.rootsChanged()
+        },
+        Scene(name: "agents-stopped") { model, source in
+            source.agents[1].activity = .failed
+            await model.refreshActivity()
+            model.tab = .agents
+        },
         Scene(name: "all-hidden") { model, _ in for group in model.groups { await model.hide(group.repository) } },
         Scene(name: "period-empty") { model, source in
             source.states = source.states.suffix(1)

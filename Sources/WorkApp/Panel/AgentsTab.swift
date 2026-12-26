@@ -34,6 +34,8 @@ struct AgentsTab: View {
         switch group {
         case .waiting: L("Waiting for You")
         case .working: L("Working")
+        case .failed: L("Stopped with an Error")
+        case .stopped: L("Stopped")
         case .unknown: L("Open, No Known Activity")
         }
     }

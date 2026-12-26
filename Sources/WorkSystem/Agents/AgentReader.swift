@@ -2,7 +2,13 @@ import Foundation
 import WorkCore
 
 public protocol AgentProbe: Sendable {
-    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence]
+    func reading(near directories: [String], thorough: Bool) async -> AgentReading
+}
+
+extension AgentProbe {
+    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] {
+        await reading(near: directories, thorough: thorough).agents
+    }
 }
 
 public struct AgentReader: Sendable {
@@ -12,14 +18,16 @@ public struct AgentReader: Sendable {
         self.probes = probes ?? [ClaudeCodeProbe()] + AgentKind.allCases.filter { $0 != .claudeCode }.map(ProcessProbe.init)
     }
 
-    public func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] {
-        guard !directories.isEmpty else { return [] }
-        return await withTaskGroup(of: (Int, [AgentPresence]).self) { group in
+    public func reading(near directories: [String], thorough: Bool) async -> AgentReading {
+        guard !directories.isEmpty else { return AgentReading(agents: []) }
+        return await withTaskGroup(of: (Int, AgentReading).self) { group in
             for (index, probe) in probes.enumerated() {
-                group.addTask { (index, await probe.agents(near: directories, thorough: thorough)) }
+                group.addTask { (index, await probe.reading(near: directories, thorough: thorough)) }
             }
-            let found = await group.reduce(into: [Int: [AgentPresence]]()) { $0[$1.0] = $1.1 }
-            return probes.indices.flatMap { found[$0] ?? [] }
+            let found = await group.reduce(into: [Int: AgentReading]()) { $0[$1.0] = $1.1 }
+            return AgentReading(
+                agents: probes.indices.flatMap { found[$0]?.agents ?? [] }, isComplete: found.values.allSatisfy(\.isComplete)
+            )
         }
     }
 }
@@ -64,10 +72,10 @@ struct AgentProcess: Equatable {
 struct ProcessProbe: AgentProbe {
     let kind: AgentKind
 
-    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] {
+    func reading(near directories: [String], thorough: Bool) async -> AgentReading {
         var folders: Set<String> = []
-        return AgentProcess.running(kind, in: AgentArea(directories)).filter { folders.insert($0.workingDirectory).inserted }.map {
+        return AgentReading(agents: AgentProcess.running(kind, in: AgentArea(directories)).filter { folders.insert($0.workingDirectory).inserted }.map {
             AgentPresence(kind: kind, activity: .open, workingDirectory: $0.workingDirectory, pid: $0.pid)
-        }
+        })
     }
 }

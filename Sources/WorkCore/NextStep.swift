@@ -42,7 +42,7 @@ extension NextStep {
         }
     }
 
-    var isAgentWaiting: Bool { if case .answerAgent = self { true } else { false } }
+    public var isAgentWaiting: Bool { if case .answerAgent = self { true } else { false } }
 }
 
 extension WorkItem {
@@ -73,7 +73,7 @@ extension WorkItem {
     public var isUnsaved: Bool { (branch.worktree?.uncommitted ?? 0) > 0 || unpushed > 0 }
 
     public func isInactive(at now: Date) -> Bool {
-        section != .attention && agents.isEmpty && servers.isEmpty && (branch.worktree?.uncommitted ?? 0) == 0
+        section != .attention && agents.isEmpty && servers.isEmpty && !isUnsaved
             && now.timeIntervalSince(lastActivity) > 14 * 24 * 60 * 60
     }
 
@@ -120,7 +120,7 @@ extension WorkItem {
 
     public var section: WorkSection {
         switch nextStep {
-        case .answerAgent, .resolveConflicts, .finishOperation, .fixChecks, .answerReview, .updateBranch, .merge: .attention
+        case .answerAgent, .resolveConflicts, .finishOperation, .fixChecks, .answerReview, .updateBranch: .attention
         case .close: .closable
         default: .progress
         }

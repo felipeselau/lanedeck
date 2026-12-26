@@ -12,6 +12,7 @@ struct GitSnapshot: Sendable {
     var locals: [GitRef]
     var remoteBranches: [String: GitRef]
     var remoteName: String?
+    var remoteKey = 0
 
     static func read(_ repository: Repository, with runner: GitRunner) async throws -> GitSnapshot {
         let directory = repository.commonDirectory
@@ -43,7 +44,8 @@ struct GitSnapshot: Sendable {
         }
         return GitSnapshot(
             worktrees: worktrees, hasRemote: !remotes.isEmpty, github: remote?.github, defaultBranch: defaultBranch,
-            remoteDefault: remoteDefault, locals: locals, remoteBranches: remoteBranches, remoteName: remote?.name
+            remoteDefault: remoteDefault, locals: locals, remoteBranches: remoteBranches, remoteName: remote?.name,
+            remoteKey: Set(remoteBranches.values.map(\.head)).hashValue
         )
     }
 

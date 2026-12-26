@@ -73,8 +73,29 @@ enum StepText {
         L("estimated cost US$ %@", dollars.formatted(.number.precision(.fractionLength(2)).locale(L10n.locale)))
     }
 
+    static func attention(_ model: WorkModel) -> String {
+        if model.attentionCount > 0 { return L(model.attentionCount, one: "1 item needs you", many: "%d items need you") }
+        let unchecked = model.unchecked
+        if unchecked.isEmpty { return L("Nothing needs you now") }
+        return L("Not checked yet: %@", list(unchecked.map(source)))
+    }
+
+    private static func source(_ source: WorkModel.Source) -> String {
+        switch source {
+        case .repositories: L("repositories")
+        case .agents: L("agents")
+        case .gitHub: L("GitHub")
+        }
+    }
+
+    static func list(_ parts: [String]) -> String {
+        let formatter = ListFormatter()
+        formatter.locale = L10n.locale
+        return formatter.string(from: parts) ?? parts.joined(separator: ", ")
+    }
+
     static func denied(_ folders: [String]) -> String {
-        L("macOS did not allow access to: %@", ListFormatter.localizedString(byJoining: folders.map(FileManager.default.displayName)))
+        L("macOS did not allow access to: %@", list(folders.map(FileManager.default.displayName)))
     }
 
     static var estimateNote: String {
@@ -88,7 +109,8 @@ enum StepText {
         case .working: L("%@ is working", agent.kind.name)
         case .waiting(.permission): L("%@ asks for permission", agent.kind.name)
         case .waiting: L("%@ is waiting for you", agent.kind.name)
-        case .idle: L("%@ is idle", agent.kind.name)
+        case .idle: L("%@ stopped", agent.kind.name)
+        case .failed: L("%@ stopped with an error", agent.kind.name)
         case .open: L("%@ is open", agent.kind.name)
         }
     }

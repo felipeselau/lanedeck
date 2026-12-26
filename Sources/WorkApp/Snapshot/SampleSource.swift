@@ -16,6 +16,7 @@ final class SampleSource: WorkSource, @unchecked Sendable {
     var stopOutcome = ServerStopper.Outcome.stopped
     var closeOutcome = WorktreeCloser.Outcome.closed
     var beforeAgents: (@Sendable () async -> Void)?
+    var beforeReview: (@Sendable (WorkItem) async -> Void)?
     var beforeState: (@Sendable (Repository) async -> Void)?
     private(set) var log: [String] = []
 
@@ -39,6 +40,7 @@ final class SampleSource: WorkSource, @unchecked Sendable {
     }
 
     var denied: [String] = []
+    var areAgentsRead = true
 
     func deniedFolders(in search: RepositorySearch) async -> [String] { denied }
 
@@ -57,15 +59,16 @@ final class SampleSource: WorkSource, @unchecked Sendable {
 
     func scan(inside directories: [String]) async -> ServerScanner.Reading { ServerScanner.Reading(servers: servers, tools: tools) }
 
-    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] {
+    func agents(near directories: [String], thorough: Bool) async -> AgentReading {
         await beforeAgents?()
-        return agents
+        return AgentReading(agents: agents, isComplete: areAgentsRead)
     }
 
     func usage(ofSession id: String) async -> SessionUsage? { usage[id] }
 
     func reviewClose(of item: WorkItem) async -> CloseReview {
         log.append("review")
+        await beforeReview?(item)
         guard reviews.count > 1 else {
             return reviews.first ?? CloseReview(path: "", branch: nil, head: "", blockers: [.changedOnDisk], ignored: [])
         }

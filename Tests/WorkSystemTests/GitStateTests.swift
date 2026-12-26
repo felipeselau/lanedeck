@@ -47,6 +47,40 @@ import WorkCore
         #expect((branch.unpushed, branch.behind) == (1, 2))
     }
 
+    @Test func anOldBranchWithoutAFolderIsReadOnlyWhenItHasLocalCommits() async throws {
+        let old = Date().addingTimeInterval(-90 * 86400)
+        for name in ["local", "pushed", "ahead"] {
+            try box.git(["checkout", "-q", "-b", name, "main"], in: box.app)
+            try box.write(name + "\n", to: box.app + "/" + name)
+            try box.commit(name, in: box.app, date: old)
+            if name != "local" { try box.git(["push", "-q", "-u", "origin", name], in: box.app) }
+        }
+        try box.write("more\n", to: box.app + "/ahead")
+        try box.commit("More", in: box.app, date: old)
+        try box.git(["checkout", "-q", "main"], in: box.app)
+        let state = try await box.reader.state(of: box.repository)
+        #expect(state.branch("local")?.unpushed == 1)
+        #expect(state.branch("ahead")?.unpushed == 1)
+        #expect(state.branch("pushed") == nil)
+    }
+
+    @Test func countingLocalCommitsIsNotRepeatedWhileNothingMoves() async throws {
+        let old = Date().addingTimeInterval(-90 * 86400)
+        try box.git(["checkout", "-q", "-b", "local"], in: box.app)
+        try box.write("local\n", to: box.app + "/local")
+        try box.commit("Local", in: box.app, date: old)
+        try box.git(["checkout", "-q", "main"], in: box.app)
+        let reader = try box.wrapper("")
+        func counts() -> Int { box.calls.count { $0.contains("rev-list") && ($0.contains("--count") || $0.contains("--branches")) } }
+        #expect(try await reader.state(of: box.repository).branch("local")?.unpushed == 1)
+        let first = counts()
+        #expect(first == 2)
+        _ = try await reader.state(of: box.repository)
+        #expect(counts() == first)
+        try box.git(["push", "-q", "origin", "local"], in: box.app)
+        #expect(try await reader.state(of: box.repository).branch("local") == nil)
+    }
+
     @Test func anUpstreamThatIsGoneOrLocalDoesNotHideUnpushedCommits() async throws {
         let gone = try box.started("gone")
         try box.git(["push", "-q", "-u", "origin", "gone"], in: gone)
@@ -65,6 +99,7 @@ import WorkCore
             try box.git(["switch", "-q", "-c", name, start], in: box.app)
             try box.commit(name, in: box.app, date: Date().addingTimeInterval(-days * 86400))
         }
+        try box.git(["push", "-q", "origin", "old"], in: box.app)
         try box.git(["switch", "-q", "-c", "done", start], in: box.app)
         try box.commit("done", in: box.app)
         try box.git(["switch", "-q", "main"], in: box.app)

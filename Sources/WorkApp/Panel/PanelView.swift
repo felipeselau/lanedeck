@@ -58,14 +58,16 @@ private struct PanelHeader: View {
                 Button(action: model.revealAttention) {
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                        Text(L(model.attentionCount, one: "1 item needs you", many: "%d items need you")).font(.headline)
+                        Text(StepText.attention(model)).font(.headline)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help(L("Show what needs you"))
             } else {
-                Text(model.attentionCount == 0 && model.hasLoaded && model.hasReadAgents ? L("Nothing needs you now") : AppIdentity.name).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(model.attentionCount == 0 && model.hasLoaded ? StepText.attention(model) : AppIdentity.name).font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
             }
             Spacer()
             if model.isRefreshing { ProgressView().controlSize(.mini).accessibilityLabel(L("Refreshing")) }
@@ -140,7 +142,7 @@ private struct PanelFooter: View {
         guard model.hasLoaded, model.tab == .repositories, !model.groups.isEmpty else { return nil }
         if !model.denied.isEmpty { return StepText.denied(model.denied) }
         if !model.unreadable.isEmpty {
-            return L("Could not read: %@", ListFormatter.localizedString(byJoining: model.unreadable.map(\.name)))
+            return L("Could not read: %@", StepText.list(model.groups.filter { !$0.isReadable }.map(\.repository.name)))
         }
         switch model.access {
         case .notInstalled: return L("Install GitHub's gh tool to see pull requests and checks.")
@@ -152,7 +154,7 @@ private struct PanelFooter: View {
         if problems.values.contains(.rateLimited) { return L("GitHub's request limit was reached. It will be tried again later.") }
         let hidden = problems.filter { $0.value == .noAccess }.keys.map(\.name).sorted()
         if !hidden.isEmpty {
-            return L("The current gh account cannot see: %@", ListFormatter.localizedString(byJoining: hidden))
+            return L("The current gh account cannot see: %@", StepText.list(hidden))
         }
         return problems.isEmpty ? nil : L("GitHub did not answer as expected. Pull requests may be out of date.")
     }

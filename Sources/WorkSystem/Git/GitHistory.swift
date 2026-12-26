@@ -6,6 +6,7 @@ struct GitHistory: Sendable {
     let directory: String
     let snapshot: GitSnapshot
     let cache: PatchCache
+    let counts: AnswerCache<Int>
 
     func integrations(of branches: [GitRef]) async throws -> [String: Integration] {
         guard let target = snapshot.remoteDefault else { return [:] }
@@ -40,9 +41,24 @@ struct GitHistory: Sendable {
     func commitsOnNoRemote(_ head: String) async throws -> Int {
         guard snapshot.hasRemote else { return 0 }
         if snapshot.remoteBranches.values.contains(where: { $0.head == head }) { return 0 }
+        let key = "count \(head) \(snapshot.remoteKey)"
+        if let known = counts[key] { return known }
         let output = try await runner.read(["rev-list", "--count", head, "--not", "--remotes"], in: directory)
         guard let count = output.lines.first.flatMap({ Int($0) }) else { throw GitProblem.unreadable("rev-list") }
+        counts[key] = count
         return count
+    }
+
+    func withLocalCommits(among branches: [GitRef]) async throws -> [GitRef] {
+        guard snapshot.hasRemote, !branches.isEmpty else { return [] }
+        func key(_ branch: GitRef) -> String { "local \(branch.head) \(snapshot.remoteKey)" }
+        let untracked = branches.filter { snapshot.remoteBranches[$0.upstream] == nil }
+        if untracked.contains(where: { counts[key($0)] == nil }) {
+            let arguments = ["rev-list", "--simplify-by-decoration", "--branches", "--not", "--remotes"]
+            let found = Set(try await runner.read(arguments, in: directory).lines.map { String($0) })
+            for branch in untracked { counts[key(branch)] = found.contains(branch.head) ? 1 : 0 }
+        }
+        return branches.filter { snapshot.remoteBranches[$0.upstream] == nil ? counts[key($0)] ?? 1 > 0 : $0.ahead > 0 }
     }
 
     private func branchesWithOwnCommits(_ branches: [GitRef]) async throws -> Set<String> {
@@ -91,11 +107,13 @@ struct GitHistory: Sendable {
     }
 }
 
-final class PatchCache: @unchecked Sendable {
-    private let lock = NSLock()
-    private var answers: [String: Bool] = [:]
+typealias PatchCache = AnswerCache<Bool>
 
-    subscript(key: String) -> Bool? {
+final class AnswerCache<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var answers: [String: Value] = [:]
+
+    subscript(key: String) -> Value? {
         get { lock.withLock { answers[key] } }
         set {
             lock.withLock {

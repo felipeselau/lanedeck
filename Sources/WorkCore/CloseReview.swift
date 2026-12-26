@@ -45,4 +45,6 @@ public struct CloseReview: Equatable, Sendable {
     }
 
     public var isAllowed: Bool { blockers.isEmpty }
+
+    public var ignoredFilesFirst: [IgnoredEntry] { ignored.filter { !$0.isDirectory } + ignored.filter(\.isDirectory) }
 }

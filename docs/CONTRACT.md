@@ -21,7 +21,7 @@ public struct WorktreeCloser: Sendable {
 }
 ```
 
-- `state` lists every branch that has a worktree (detached ones too, with `name == nil`), and local branches without one that are not integrated and had a commit in the last 30 days. It includes the default branch only when it has a worktree.
+- `state` lists every branch that has a worktree (detached ones too, with `name == nil`), and local branches without one that are not integrated and either had a commit in the last 30 days or have commits that are on no remote. It includes the default branch only when it has a worktree.
 - `integration` here is what Git alone can prove against the REMOTE default branch. `unstarted` when the branch head is in the default branch and the reflog shows no commit made on it.
 - `unpushed`: against the upstream; with no upstream, or one that is gone, commits that are on no remote-tracking branch. With no remote at all, 0 (`hasRemote` tells).
 - `reviewClose` accepts a merged pull request (from `item.remote`) as proof of integration and of push only when its base is the default branch and its `head` equals the head just read.
@@ -48,10 +48,10 @@ public struct ServerStopper: Sendable {
 ## WorkSystem/Agents
 
 ```swift
-public protocol AgentProbe: Sendable { func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] }
+public protocol AgentProbe: Sendable { func reading(near directories: [String], thorough: Bool) async -> AgentReading }
 public struct AgentReader: Sendable {
     public init(probes: [any AgentProbe]? = nil)        // nil = one probe per agent this Mac can have
-    public func agents(near directories: [String], thorough: Bool) async -> [AgentPresence]
+    public func reading(near directories: [String], thorough: Bool) async -> AgentReading   // isComplete is false when a probe did not answer
 }
 ```
 

@@ -52,7 +52,11 @@ public enum WorkList {
     private static func isInProgress(_ item: WorkItem) -> Bool {
         if item.section == .attention || !item.servers.isEmpty || !item.agents.isEmpty { return true }
         if item.branch.worktree == nil { return !item.isIntegrated }
-        return !(item.branch.isDefault && item.nextStep == .nothing)
+        guard item.branch.isDefault else { return true }
+        switch item.nextStep {
+        case .nothing, .pull: return false
+        default: return true
+        }
     }
 
     private static func precedes(_ left: WorkItem, _ right: WorkItem) -> Bool {

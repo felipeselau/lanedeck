@@ -74,7 +74,7 @@ struct RepositoriesTab: View {
     }
 
     private var stops: [AnyHashable] {
-        let top = model.attention.map { AnyHashable($0.id) } + model.looseWaiting.map { AnyHashable($0.rowID) }
+        let top = model.waiting.map { AnyHashable($0.id) } + model.looseWaiting.map { AnyHashable($0.rowID) } + model.blocked.map { AnyHashable($0.id) }
         let more = model.others.isEmpty ? [] : [AnyHashable(PeriodRow.id)]
         return top + more + visible.flatMap { group -> [AnyHashable] in
             var stops = [AnyHashable(group.id)]
@@ -126,7 +126,7 @@ private struct AttentionBlock: View {
             .padding(.horizontal, 10)
             .padding(.top, 10)
             .padding(.bottom, 4)
-            ForEach(model.attention) { WorkRow(item: $0, model: model, actions: actions, now: now, needsYou: true, focus: focus) }
+            ForEach(model.waiting) { WorkRow(item: $0, model: model, actions: actions, now: now, needsYou: true, focus: focus) }
             ForEach(model.looseWaiting, id: \.rowID) { agent in
                 PanelRow(
                     title: (agent.workingDirectory as NSString).lastPathComponent, line: StepText.presence(agent), isExpanded: false,
@@ -137,6 +137,7 @@ private struct AttentionBlock: View {
                     EmptyView()
                 }
             }
+            ForEach(model.blocked) { WorkRow(item: $0, model: model, actions: actions, now: now, needsYou: true, focus: focus) }
         }
         .padding(.bottom, 4)
         .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

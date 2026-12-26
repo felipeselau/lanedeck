@@ -53,6 +53,19 @@ import WorkCore
         }
     }
 
+    @Test(arguments: ["exit 1", "echo hello", "echo '{}'"])
+    func aCommandThatDoesNotAnswerIsNotTakenAsNoAgents(_ body: String) async throws {
+        try await probe(body) { probe, _ in #expect(await !probe.reading(near: ["/code"], thorough: true).isComplete) }
+        try await probe(json("")) { probe, _ in #expect(await probe.reading(near: ["/code"], thorough: true).isComplete) }
+    }
+
+    @Test func aJobThatEndedSaysHow() async throws {
+        let entries = [("done", "/code/a"), ("stopped", "/code/b"), ("failed", "/code/c")].map { #"{"cwd":"\#($1)","state":"\#($0)"}"# }
+        try await probe(json(entries.joined(separator: ","))) { probe, _ in
+            #expect(await probe.agents(near: ["/code"], thorough: true).map(\.activity) == [.idle, .idle, .failed])
+        }
+    }
+
     @Test func aSessionWhoseProcessEndedIsLeftOut() async throws {
         try await probe(json(#"{"cwd":"/code/a","pid":31,"status":"busy"}"#), dead: [31]) { probe, _ in
             #expect(await probe.agents(near: ["/code"], thorough: true).isEmpty)

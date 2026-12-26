@@ -279,6 +279,46 @@ private func server(_ directory: String, port: Int = 3000) -> LocalServer {
         #expect(found.inactive.map(\.branch.name) == ["old"])
     }
 
+    @Test func anOldBranchWithCommitsNotPushedIsNeverFoldedAway() {
+        var local = branch("local", days: 40, folder: false)
+        local.unpushed = 2
+        let found = group([local, branch("old", days: 40)])
+        #expect(found.current.map(\.branch.name) == ["local"])
+        #expect(found.inactive.map(\.branch.name) == ["old"])
+    }
+
+    @Test func aDefaultBranchWithOnlyCommitsToPullIsNotInProgress() {
+        var main = branch("main", days: 1)
+        main.isDefault = true
+        main.behind = 3
+        let quiet = group([main])
+        #expect(quiet.current.isEmpty)
+        #expect(quiet.quiet.map(\.branch.name) == ["main"])
+        main.unpushed = 1
+        #expect(group([main]).current.count == 1)
+        var topic = branch("topic", days: 1)
+        topic.behind = 3
+        #expect(group([topic]).current.count == 1)
+    }
+
+    @Test func aPullRequestReadyToMergeIsNotAnAlarm() {
+        let slug = GitHubSlug(owner: "a", name: "b")
+        let state = RepositoryState(
+            repository: repository, defaultBranch: "main", hasRemote: true, github: slug, branches: [branch("ready", days: 1)]
+        )
+        let request = PullRequest(number: 1, title: "", url: slug.url, state: .open, head: "ready", base: "main", review: .approved)
+        let remote = [slug: ["ready": RemoteBranch(pullRequest: request, checks: .passed, checkedCommit: "ready")]]
+        let found = WorkList.groups([state], remote: remote, servers: [], now: now)[0]
+        #expect(found.current.first?.nextStep == .merge)
+        #expect(found.attention.isEmpty)
+    }
+
+    @Test func looseFilesAreListedBeforeFolders() {
+        let entries = [("a-cache", true), (".env.local", false), ("node_modules", true), ("z.key", false)]
+        let review = CloseReview(path: "/r", branch: "b", head: "h", blockers: [], ignored: entries.map { IgnoredEntry(path: $0, isDirectory: $1) })
+        #expect(review.ignoredFilesFirst.map(\.path) == [".env.local", "z.key", "a-cache", "node_modules"])
+    }
+
     @Test func aRecentEditKeepsAnOldBranchInView() {
         var edited = branch("edited", days: 40)
         edited.worktree?.lastEdit = now.addingTimeInterval(-3600)
@@ -289,7 +329,8 @@ private func server(_ directory: String, port: Int = 3000) -> LocalServer {
         func side(_ activity: AgentActivity) -> AgentGroup { AgentPresence(kind: .codex, activity: activity, workingDirectory: "/r").group }
         #expect(side(.waiting(.permission)) == .waiting)
         #expect(side(.working) == .working)
-        #expect(side(.idle) == .unknown)
+        #expect(side(.idle) == .stopped)
+        #expect(side(.failed) == .failed)
         #expect(side(.open) == .unknown)
     }
 }

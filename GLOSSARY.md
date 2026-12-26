@@ -3,11 +3,11 @@
 - **Root**: an extra folder the person chose. The home folder is always searched.
 - **Personal folders**: Desktop, Documents, Downloads and iCloud Drive. macOS asks before an app reads them, so they are searched only after the person includes them.
 - **Repository group**: one repository in the first tab, with its lanes in progress, its quiet worktrees and its inactive branches.
-- **Needs you**: the block above the repositories. It holds every lane whose next step only the person can take, and loose agents that wait. A lane in it is not repeated below.
+- **Needs you**: the block above the repositories. It holds the agents that wait for the person, first, and then every lane that is stuck without them. A pull request ready to merge is not an alarm and stays below. A lane in it is not repeated below.
 - **Activity**: the latest of an edit not committed and the last entry in Git's own log of moves (`logs/HEAD` of each worktree, `logs/refs/heads` of the branch), leaving out pulls and fast-forwards. Without that log, the date of the last commit.
 - **Period**: how recent a repository must be to stay in the list, in local calendar days counting today. The others are folded at the end, with a count. A repository that needs the person, has an agent or a server, or cannot be read is never folded.
 - **Not saved**: has changes without a commit, or commits without a push.
-- **Inactive**: a branch with no commit or edit for more than two weeks. Never one that needs the person, has an agent or a server, or has changes that are not committed.
+- **Inactive**: a branch with no commit or edit for more than two weeks. Never one that needs the person, has an agent or a server, or is not saved.
 - **Loose agent or server**: one whose folder belongs to no known branch.
 - **Repository**: one Git object store, however many worktrees it has.
 - **Main worktree**: the folder that holds the repository itself. It can never be closed.
@@ -16,7 +16,7 @@
 - **Integrated**: the branch's own commits are in the default branch on the remote, or its pull request was merged with exactly this last commit. A branch that never had its own commits is **unstarted**, not integrated.
 - **Server**: a process of this person that listens on a TCP port and whose working directory is inside a worktree.
 - **Tool process**: an editor, agent or language server that listens on a port. It is never shown as a server and never stopped.
-- **Agent**: a coding agent, such as Claude Code or Codex, whose working directory is inside a worktree. It is working, waiting for the person, idle, or just open when its activity cannot be known. The panel says working or waiting only when the agent itself reports it.
+- **Agent**: a coding agent, such as Claude Code or Codex, whose working directory is inside a worktree. It is working, waiting for the person, stopped, stopped with an error, or just open when its activity cannot be known. Stopped does not mean finished. The panel says working or waiting only when the agent itself reports it.
 - **In use**: a worktree with an agent in it. It is always a work item and can never be closed.
 - **Lane**: the line of a work item in the panel. In Portuguese: raia.
 - **Usage**: the tokens an agent session used, and what they would cost at the API list price. Always an estimate, never a bill.

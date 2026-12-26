@@ -21,6 +21,8 @@ final class WorkModel {
         var isWorking = false
     }
 
+    enum Source: CaseIterable { case repositories, agents, gitHub }
+
     enum Tab: Int, CaseIterable { case repositories, agents, servers }
 
     struct Linked<Value: Equatable>: Equatable {
@@ -48,6 +50,8 @@ final class WorkModel {
     var tab = Tab.repositories
     private(set) var hasReadAgents = false
     private(set) var hasReadServers = false
+    private(set) var haveAgentsAnswered = false
+    private(set) var hasGitHubAnswered = false
     private(set) var denied: [String] = []
     private var openChoices: [String: Bool] = [:]
     private(set) var hasLoaded = false
@@ -79,6 +83,17 @@ final class WorkModel {
     }
     var areAllHidden: Bool { groups.isEmpty && preferences.known.contains(where: preferences.hidden.contains) }
     var attention: [WorkItem] { items.filter { $0.section == .attention } }
+    var blocked: [WorkItem] { attention.filter { !$0.nextStep.isAgentWaiting } }
+    var waiting: [WorkItem] { attention.filter(\.nextStep.isAgentWaiting) }
+    var unchecked: [Source] {
+        Source.allCases.filter { source in
+            switch source {
+            case .repositories: !hasGit || !hasLoaded || !unreadable.isEmpty
+            case .agents: !hasReadAgents || !haveAgentsAnswered
+            case .gitHub: !hasGitHubAnswered
+            }
+        }
+    }
     var looseWaiting: [AgentPresence] { unattached.filter(\.isWaiting) }
     var unattached: [AgentPresence] { agentRows.filter { $0.item == nil }.map(\.value) }
     var attentionCount: Int { attention.count + looseWaiting.count }
@@ -87,6 +102,7 @@ final class WorkModel {
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private var isPanelOpen = false
+    @ObservationIgnored private var reviewTurn = 0
     @ObservationIgnored private var repositories: [Repository] = []
     @ObservationIgnored private var states: [String: RepositoryState] = [:]
     @ObservationIgnored private var remote: [GitHubSlug: [String: RemoteBranch]] = [:]
@@ -128,6 +144,8 @@ final class WorkModel {
         visited = []
         hasLoaded = false
         hasReadAgents = false
+        haveAgentsAnswered = false
+        hasGitHubAnswered = false
         hasReadServers = false
         await refresh(everything: true)
     }
@@ -163,8 +181,10 @@ final class WorkModel {
         reading = servers
         hasReadServers = true
         rebuild()
-        var agents = await present
+        let answer = await present
         guard run == generation else { return }
+        var agents = answer.agents
+        if thorough || !answer.isComplete { haveAgentsAnswered = answer.isComplete }
         let known = Dictionary(self.agents.compactMap { agent in agent.session.map { ($0, agent.usage) } }) { $1 }
         for index in agents.indices { agents[index].usage = agents[index].session.flatMap { known[$0] ?? nil } }
         self.agents = agents
@@ -263,13 +283,17 @@ final class WorkModel {
         rebuild()
     }
 
-    private func loadRemote(_ run: Int) async {
+    private var wantedBranches: [GitHubSlug: Set<String>] {
         var wanted: [GitHubSlug: Set<String>] = [:]
         for state in states.values {
             guard let slug = state.github else { continue }
             wanted[slug, default: []].formUnion(state.branches.filter { !$0.isDefault }.compactMap(\.name))
         }
-        wanted = wanted.filter { !$0.value.isEmpty }
+        return wanted.filter { !$0.value.isEmpty }
+    }
+
+    private func loadRemote(_ run: Int) async {
+        let wanted = wantedBranches
         guard !wanted.isEmpty else { return }
         let access = await source.access()
         guard run == generation else { return }
@@ -323,6 +347,8 @@ final class WorkModel {
         let byFolder = Dictionary(board.flatMap(\.items).compactMap { item in item.branch.worktree.map { ($0.path, item) } }) { $1 }
         board += unreadable.map { RepositoryGroup(repository: named($0), isReadable: false) }
         if board != groups { groups = board }
+        let answered = wantedBranches.keys.allSatisfy { remote[$0] != nil && problems[$0] == nil }
+        if answered != hasGitHubAnswered { hasGitHubAnswered = answered }
         fit(keeping: isPanelOpen ? fitting : [])
         func linked<Value>(_ value: Value, at directory: String) -> Linked<Value> {
             Linked(value: value, item: owner(of: directory).flatMap { byFolder[$0] })
@@ -390,7 +416,7 @@ final class WorkModel {
 
     func revealAttention() {
         tab = .repositories
-        revealed = attention.first.map { AnyHashable($0.id) } ?? looseWaiting.first.map { AnyHashable($0.rowID) }
+        revealed = waiting.first.map { AnyHashable($0.id) } ?? looseWaiting.first.map { AnyHashable($0.rowID) } ?? blocked.first.map { AnyHashable($0.id) }
     }
 
     func hide(_ repository: Repository) async {
@@ -442,8 +468,10 @@ final class WorkModel {
     }
 
     private func showReview(of item: WorkItem, wasUpdated: Bool) async {
+        reviewTurn += 1
+        let mine = reviewTurn
         let request = await makeRequest(for: item, wasUpdated: wasUpdated)
-        guard page != .list else { return }
+        guard mine == reviewTurn, page != .list else { return }
         page = .close(request)
     }
 
@@ -452,7 +480,7 @@ final class WorkModel {
         let path = item.branch.worktree?.path ?? ""
         async let present = source.agents(near: Self.everywhere, thorough: true)
         let reading = await source.scan(inside: Self.everywhere)
-        let agents = await present
+        let agents = await present.agents
         var fresh = item
         fresh.servers = reading.servers.filter { owner(of: $0.workingDirectory) == path }
         fresh.agents = agents.filter { owner(of: $0.workingDirectory) == path }

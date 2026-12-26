@@ -59,7 +59,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
         withObservationTracking {
             let count = model.attentionCount
             item.button?.image = StatusIcon.image(needsAttention: count > 0)
-            let state = count == 0 ? L("Nothing needs you now") : L(count, one: "1 item needs you", many: "%d items need you")
+            let state = StepText.attention(model)
             item.button?.setAccessibilityLabel("\(AppIdentity.name), \(state)")
             item.button?.toolTip = state
         } onChange: { [weak self] in

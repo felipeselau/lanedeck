@@ -27,11 +27,12 @@ struct ClaudeCodeProbe: AgentProbe {
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] {
+    func reading(near directories: [String], thorough: Bool) async -> AgentReading {
         let area = AgentArea(directories)
         let running = processes(area)
-        guard thorough || !running.isEmpty else { return [] }
-        var found = await sessions().compactMap { session -> AgentPresence? in
+        guard thorough || !running.isEmpty else { return AgentReading(agents: []) }
+        let answer = await sessions()
+        var found = (answer ?? []).compactMap { session -> AgentPresence? in
             guard let given = session.cwd else { return nil }
             let directory = WatchedFolder.resolved(given)
             guard area.isNear(directory) else { return nil }
@@ -45,13 +46,13 @@ struct ClaudeCodeProbe: AgentProbe {
         for process in running where !pids.contains(process.pid) && folders.insert(process.workingDirectory).inserted {
             found.append(AgentPresence(kind: .claudeCode, activity: .open, workingDirectory: process.workingDirectory, pid: process.pid))
         }
-        return found
+        return AgentReading(agents: found, isComplete: answer != nil || (claude == nil && running.isEmpty))
     }
 
-    private func sessions() async -> [ClaudeSession] {
-        guard let claude else { return [] }
+    private func sessions() async -> [ClaudeSession]? {
+        guard let claude else { return nil }
         let result = try? await Command.run(claude, ["agents", "--json"], in: FileManager.default.temporaryDirectory, timeout: timeout)
-        guard let result, result.succeeded else { return [] }
+        guard let result, result.succeeded else { return nil }
         return ClaudeSession.decode(result.output)
     }
 }
@@ -64,8 +65,8 @@ struct ClaudeSession {
     var waitingFor: String?
     var sessionId: String?
 
-    static func decode(_ data: Data) -> [ClaudeSession] {
-        guard let entries = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return [] }
+    static func decode(_ data: Data) -> [ClaudeSession]? {
+        guard let entries = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return nil }
         return entries.compactMap { $0 as? [String: Any] }.map { entry in
             ClaudeSession(
                 cwd: entry["cwd"] as? String, pid: (entry["pid"] as? Int).flatMap(Int32.init(exactly:)),
@@ -82,7 +83,8 @@ struct ClaudeSession {
         case (_, "blocked"): .waiting(.input)
         case ("idle", _): .idle
         case (nil, "working"): .working
-        case (nil, "done"), (nil, "failed"), (nil, "stopped"): .idle
+        case (nil, "done"), (nil, "stopped"): .idle
+        case (nil, "failed"): .failed
         default: .open
         }
     }
