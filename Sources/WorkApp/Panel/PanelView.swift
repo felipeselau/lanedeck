@@ -65,7 +65,7 @@ private struct PanelHeader: View {
                 .buttonStyle(.plain)
                 .help(L("Show what needs you"))
             } else {
-                Text(model.hasLoaded ? L("Nothing needs you now") : AppIdentity.name).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(model.hasLoaded && model.hasReadAgents ? L("Nothing needs you now") : AppIdentity.name).font(.headline).accessibilityAddTraits(.isHeader)
             }
             Spacer()
             if model.isRefreshing { ProgressView().controlSize(.mini).accessibilityLabel(L("Refreshing")) }
@@ -95,7 +95,7 @@ private struct TabBar: View {
 
     var body: some View {
         Picker(L("View"), selection: $model.tab) {
-            ForEach(WorkModel.Tab.allCases, id: \.self) { Text(verbatim: "\(title($0)) \(count($0))").tag($0) }
+            ForEach(WorkModel.Tab.allCases, id: \.self) { tab in Text(verbatim: count(tab).map { "\(title(tab)) \($0)" } ?? title(tab)).tag(tab) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -119,11 +119,11 @@ private struct TabBar: View {
         }
     }
 
-    private func count(_ tab: WorkModel.Tab) -> Int {
+    private func count(_ tab: WorkModel.Tab) -> Int? {
         switch tab {
-        case .repositories: model.groups.count
-        case .agents: model.agentRows.count
-        case .servers: model.serverRows.count
+        case .repositories: model.hasLoaded || !model.groups.isEmpty ? model.groups.count : nil
+        case .agents: model.hasReadAgents ? model.agentRows.count : nil
+        case .servers: model.hasReadServers ? model.serverRows.count : nil
         }
     }
 }
@@ -146,6 +146,7 @@ private struct PanelFooter: View {
 
     private var text: String? {
         guard model.hasLoaded, model.tab == .repositories, !model.groups.isEmpty else { return nil }
+        if !model.denied.isEmpty { return StepText.denied(model.denied) }
         if !model.unreadable.isEmpty {
             return L("Could not read: %@", ListFormatter.localizedString(byJoining: model.unreadable.map(\.name)))
         }

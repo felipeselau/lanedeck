@@ -87,6 +87,58 @@ import WorkCore
         #expect(model.agentRows.contains { $0.item?.repository.name == "design-tokens" })
     }
 
+    @Test func aRepositoryOpenedByHandStaysOpenWhenWorkStartsInIt() async throws {
+        let (model, source) = await make()
+        let quiet = try #require(model.groups.first { $0.active.isEmpty })
+        model.toggle(quiet)
+        source.agents.append(AgentPresence(kind: .codex, activity: .open, workingDirectory: "/Users/you/code/design-tokens"))
+        await model.refreshActivity()
+        let busy = try #require(model.groups.first { $0.id == quiet.id })
+        #expect(!busy.active.isEmpty)
+        #expect(model.isOpen(busy))
+    }
+
+    @Test func agentsAreNotCalledAbsentBeforeTheyWereRead() async throws {
+        let (gate, release) = AsyncStream.makeStream(of: Void.self)
+        let source = SampleWork.source()
+        source.beforeAgents = { for await _ in gate {} }
+        let model = WorkModel(source: source, preferences: Preferences(store: UserDefaults(suiteName: "test-\(UUID().uuidString)")!))
+        let loading = Task { await model.refresh(everything: true) }
+        for _ in 0..<500 where !model.hasReadServers { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.hasReadServers)
+        #expect(!model.hasReadAgents)
+        release.finish()
+        await loading.value
+        #expect(model.hasReadAgents)
+    }
+
+    @Test func theQuietCheckSeesAWaitingAgentWithNoRepository() async {
+        let (model, source) = await make {
+            $0.states = []
+            $0.agents = []
+        }
+        source.agents = [AgentPresence(kind: .claudeCode, activity: .waiting(.permission), workingDirectory: "/tmp/x", session: "x")]
+        await model.restAgents()
+        #expect(model.attentionCount == 1)
+    }
+
+    @Test func aFullRefreshAskedDuringAnotherStillHappens() async throws {
+        let (model, source) = await make()
+        let (gate, release) = AsyncStream.makeStream(of: Void.self)
+        source.beforeAgents = { for await _ in gate {} }
+        let first = Task { await model.refresh(everything: true) }
+        for _ in 0..<500 where !model.isRefreshing { try await Task.sleep(for: .milliseconds(5)) }
+        try await Task.sleep(for: .milliseconds(50))
+        source.states.removeLast()
+        let second = Task { await model.refresh(everything: true) }
+        try await Task.sleep(for: .milliseconds(50))
+        release.finish()
+        await first.value
+        await second.value
+        #expect(model.groups.count == 2)
+        #expect(!model.isRefreshing)
+    }
+
     @Test func aHiddenRepositoryStaysHiddenUntilShownAgain() async throws {
         let (model, _) = await make()
         let repository = try #require(model.groups.first?.repository)

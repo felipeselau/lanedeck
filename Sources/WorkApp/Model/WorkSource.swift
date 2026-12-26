@@ -6,7 +6,8 @@ protocol WorkSource: Sendable {
     var hasGit: Bool { get }
     func repositories(in search: RepositorySearch) async -> [Repository]
     func repository(containing path: String, in search: RepositorySearch) async -> Repository?
-    func state(of repository: Repository) async throws -> RepositoryState
+    func deniedFolders(in search: RepositorySearch) async -> [String]
+    func state(of repository: Repository, in search: RepositorySearch) async throws -> RepositoryState
     func access() async -> GitHubReader.Access
     func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch]
     func scan(inside directories: [String]) async -> ServerScanner.Reading
@@ -32,9 +33,11 @@ struct MacSource: WorkSource {
         await git?.repository(containing: path, in: search)
     }
 
-    func state(of repository: Repository) async throws -> RepositoryState {
+    func deniedFolders(in search: RepositorySearch) async -> [String] { await git?.deniedFolders(in: search) ?? [] }
+
+    func state(of repository: Repository, in search: RepositorySearch) async throws -> RepositoryState {
         guard let git else { throw CocoaError(.executableNotLoadable) }
-        return try await git.state(of: repository)
+        return try await git.state(of: repository, in: search)
     }
 
     func access() async -> GitHubReader.Access { github.isInstalled ? .ready : .notInstalled }

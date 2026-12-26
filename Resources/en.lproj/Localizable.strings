@@ -108,6 +108,7 @@
 "Only on this Mac" = "Only on this Mac";
 "Open %@ in the browser" = "Open %@ in the browser";
 "Open In" = "Open In";
+"Open System Settings" = "Open System Settings";
 "Open at login" = "Open at login";
 "Open this folder in the editor" = "Open this folder in the editor";
 "Open this folder in the terminal" = "Open this folder in the terminal";
@@ -171,6 +172,8 @@
 "cache read %@" = "cache read %@";
 "cache written %@" = "cache written %@";
 "gh is not installed" = "gh is not installed";
+"macOS did not allow access to: %@" = "macOS did not allow access to: %@";
+"needs you" = "needs you";
 "now" = "now";
 "output %@" = "output %@";
 "{app} Settings" = "{app} Settings";

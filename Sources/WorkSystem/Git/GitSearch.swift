@@ -8,6 +8,7 @@ struct GitSearch {
     ]
 
     var volume: dev_t?
+    var allows: (String) -> Bool = { _ in true }
     var found: Set<String> = []
     private var visited: [String: Int] = [:]
 
@@ -29,7 +30,7 @@ struct GitSearch {
         if let earlier = visited[folder], earlier >= remaining { return }
         visited[folder] = remaining
         if DiskPath.exists(folder + "/.git") {
-            if let store = Self.store(of: folder) { found.insert(store) }
+            if let store = Self.store(of: folder, where: allows) { found.insert(store) }
             return
         }
         if GitFolder.isStore(folder) {
@@ -48,8 +49,8 @@ struct GitSearch {
         visit(child, remaining: remaining)
     }
 
-    static func store(of folder: String) -> String? {
-        guard let directory = GitFolder.directory(of: folder), let common = GitFolder.common(of: directory),
+    static func store(of folder: String, where allows: (String) -> Bool = { _ in true }) -> String? {
+        guard let directory = GitFolder.directory(of: folder, where: allows), let common = GitFolder.common(of: directory), allows(common),
               GitFolder.isStore(common) else { return nil }
         if GitFolder.isLinked(directory) || directory == DiskPath.resolved(folder + "/.git") { return common }
         return !GitFolder.isSubmodule(directory) && GitFolder.hasLinkedWorktrees(directory) ? common : nil

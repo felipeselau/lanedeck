@@ -14,6 +14,13 @@ struct SettingsView: View {
                 Toggle(L("Look in Desktop, Documents, Downloads and iCloud Drive"), isOn: Binding { preferences.includesPersonalFolders } set: { isOn in
                     Task { await model.includePersonalFolders(isOn) }
                 })
+                if !model.denied.isEmpty {
+                    LabeledContent(StepText.denied(model.denied)) {
+                        Button(L("Open System Settings")) {
+                            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders").map { _ = NSWorkspace.shared.open($0) }
+                        }
+                    }
+                }
                 ForEach(preferences.roots, id: \.self) { root in
                     HStack {
                         Label((root.path as NSString).abbreviatingWithTildeInPath, systemImage: "folder").lineLimit(1).truncationMode(.middle)

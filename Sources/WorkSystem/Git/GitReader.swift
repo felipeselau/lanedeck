@@ -17,10 +17,12 @@ public struct GitReader: Sendable {
         return await DiskPath.offCooperativePool { GitSearch.repositories(in: paths) }
     }
 
-    public func state(of repository: Repository) async throws -> RepositoryState {
+    public func state(of repository: Repository, in search: RepositorySearch? = nil) async throws -> RepositoryState {
         let snapshot = try await GitSnapshot.read(repository, with: runner)
         let history = history(of: repository, snapshot)
-        let entries = snapshot.worktrees.filter { isPresent($0, in: repository) }
+        let entries = snapshot.worktrees.filter { entry in
+            (search?.allows(DiskPath.resolved(entry.path) ?? entry.path) ?? true) && isPresent(entry, in: repository)
+        }
         let folders = try await withThrowingTaskGroup(of: (Int, WorktreeState?).self) { group in
             for (index, entry) in entries.enumerated() {
                 group.addTask { (index, try await worktreeState(entry, in: repository)) }

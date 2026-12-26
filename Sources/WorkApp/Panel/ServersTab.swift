@@ -7,7 +7,9 @@ struct ServersTab: View {
     @FocusState private var focus: AnyHashable?
 
     var body: some View {
-        if model.serverRows.isEmpty {
+        if !model.hasReadServers {
+            LoadingRows()
+        } else if model.serverRows.isEmpty {
             EmptyPage(
                 symbol: "server.rack", title: L("No server is open"),
                 detail: L("Start a local server and it appears here, with its port, CPU and memory.")
@@ -32,8 +34,8 @@ struct ServersTab: View {
         }
     }
 
-    private func place(_ row: WorkModel.Linked<LocalServer>) -> String {
-        guard let item = row.item else { return (row.value.workingDirectory as NSString).abbreviatingWithTildeInPath }
-        return "\(item.repository.name)  ·  \(StepText.title(item))"
+    private func place(_ row: WorkModel.Linked<LocalServer>) -> [String] {
+        guard let item = row.item else { return [(row.value.workingDirectory as NSString).abbreviatingWithTildeInPath] }
+        return [item.repository.name, StepText.title(item)]
     }
 }

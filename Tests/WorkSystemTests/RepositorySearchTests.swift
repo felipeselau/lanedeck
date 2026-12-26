@@ -46,6 +46,42 @@ import WorkCore
         #expect(await names(chosen: [home + "/Documents"]) == ["b"])
     }
 
+    @Test func aLinkedWorktreeInAPersonalFolderIsNotRead() async throws {
+        try make("/home/code/app")
+        try box.commit("First", in: home + "/code/app")
+        try box.git(["worktree", "add", "-q", "-b", "fix", home + "/Desktop/app-fix"], in: home + "/code/app")
+        var search = RepositorySearch(home: home)
+        let repository = try #require(await box.reader.repositories(in: search).first)
+        let closed = try await box.reader.state(of: repository, in: search)
+        #expect(closed.branches.compactMap(\.worktree?.path) == [home + "/code/app"])
+        search.includesPersonalFolders = true
+        #expect(try await box.reader.state(of: repository, in: search).branches.compactMap(\.worktree).count == 2)
+    }
+
+    @Test func aGitLinkIntoAPersonalFolderIsNotFollowed() async throws {
+        try make("/home/Documents/app")
+        try box.commit("First", in: home + "/Documents/app")
+        try box.git(["worktree", "add", "-q", "-b", "fix", home + "/code/fix"], in: home + "/Documents/app")
+        try FileManager.default.createDirectory(atPath: home + "/code/linked", withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: home + "/code/linked/.git", withDestinationPath: home + "/Documents/app/.git")
+        #expect(await names() == [])
+        #expect(await names(personal: true) == ["app"])
+    }
+
+    @Test func otherVolumesAreReadOnlyWhenChosen() {
+        #expect(!RepositorySearch(home: home, includesPersonalFolders: true).allows("/Volumes/Disk/app"))
+        #expect(RepositorySearch(home: home, chosen: ["/Volumes/Disk"]).allows("/Volumes/Disk/app"))
+    }
+
+    @Test func aPersonalFolderThatCannotBeReadIsReported() throws {
+        let folder = home + "/Desktop"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
+        #expect(RepositorySearch(home: home, includesPersonalFolders: true).deniedFolders() == [folder])
+        #expect(RepositorySearch(home: home).deniedFolders() == [])
+    }
+
     @Test func aRepositoryInTheHomeFolderItselfDoesNotHideTheOthers() async throws {
         try make("/home")
         try make("/home/code/app")

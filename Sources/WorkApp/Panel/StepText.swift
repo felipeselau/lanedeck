@@ -78,6 +78,10 @@ enum StepText {
         return "≈ US$ \(amount)"
     }
 
+    static func denied(_ folders: [String]) -> String {
+        L("macOS did not allow access to: %@", ListFormatter.localizedString(byJoining: folders.map(FileManager.default.displayName)))
+    }
+
     static var estimateNote: String {
         L("An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount.")
     }

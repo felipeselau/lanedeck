@@ -6,7 +6,7 @@ struct WorkRow: View {
     let model: WorkModel
     let actions: PanelActions
     let now: Date
-    var focus: FocusState<WorkItem.ID?>.Binding
+    var focus: FocusState<AnyHashable?>.Binding
     @State private var isHovered = false
     private var shown: [LocalServer] { ServerList.withoutHelpers(item.servers) }
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -18,7 +18,7 @@ struct WorkRow: View {
             HStack(alignment: .center, spacing: 8) {
                 Button(action: toggle) { summary }
                     .buttonStyle(.plain)
-                    .focused(focus, equals: item.id)
+                    .focusable(false)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(spoken)
                     .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
@@ -28,6 +28,7 @@ struct WorkRow: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
+            .rowFocus(focus, id: item.id, activate: toggle)
             if isExpanded {
                 WorkDetail(item: item, model: model, actions: actions)
                     .padding(.leading, 36)

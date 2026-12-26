@@ -15,6 +15,7 @@ final class SampleSource: WorkSource, @unchecked Sendable {
     var reviews: [CloseReview]
     var stopOutcome = ServerStopper.Outcome.stopped
     var closeOutcome = WorktreeCloser.Outcome.closed
+    var beforeAgents: (@Sendable () async -> Void)?
     var beforeState: (@Sendable (Repository) async -> Void)?
     private(set) var log: [String] = []
 
@@ -37,7 +38,11 @@ final class SampleSource: WorkSource, @unchecked Sendable {
         elsewhere.first { state in state.branches.contains { $0.worktree.map { WorkList.contains(path, in: $0.path) } ?? false } }?.repository
     }
 
-    func state(of repository: Repository) async throws -> RepositoryState {
+    var denied: [String] = []
+
+    func deniedFolders(in search: RepositorySearch) async -> [String] { denied }
+
+    func state(of repository: Repository, in search: RepositorySearch) async throws -> RepositoryState {
         await beforeState?(repository)
         guard let found = (states + elsewhere).first(where: { $0.repository == repository }) else { throw CocoaError(.fileNoSuchFile) }
         return found
@@ -52,7 +57,10 @@ final class SampleSource: WorkSource, @unchecked Sendable {
 
     func scan(inside directories: [String]) async -> ServerScanner.Reading { ServerScanner.Reading(servers: servers, tools: tools) }
 
-    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] { agents }
+    func agents(near directories: [String], thorough: Bool) async -> [AgentPresence] {
+        await beforeAgents?()
+        return agents
+    }
 
     func usage(ofSession id: String) async -> SessionUsage? { usage[id] }
 

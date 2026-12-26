@@ -44,7 +44,10 @@ final class WorkModel {
     private(set) var serverRows: [Linked<LocalServer>] = []
     private(set) var revealed: WorkItem.ID?
     var tab = Tab.repositories
-    var toggled: Set<String> = []
+    private(set) var hasReadAgents = false
+    private(set) var hasReadServers = false
+    private(set) var denied: [String] = []
+    private var openChoices: [String: Bool] = [:]
     private(set) var hasLoaded = false
     private(set) var isRefreshing = false
     private(set) var access: GitHubReader.Access?
@@ -67,7 +70,9 @@ final class WorkModel {
     @ObservationIgnored private var reading = ServerScanner.Reading(servers: [], tools: [])
     @ObservationIgnored private var agents: [AgentPresence] = []
     @ObservationIgnored private var current: Task<Void, Never>?
+    @ObservationIgnored private var wantsEverything = false
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var turn = 0
     @ObservationIgnored private var discoveredAt = Date.distantPast
     @ObservationIgnored private var localAt = Date.distantPast
     @ObservationIgnored private var visited: Set<String> = []
@@ -95,19 +100,32 @@ final class WorkModel {
         serverRows = []
         visited = []
         hasLoaded = false
+        hasReadAgents = false
+        hasReadServers = false
         await refresh(everything: true)
     }
 
     func refresh(everything: Bool = false, now: Date = .now) async {
-        if let current { return await current.value }
-        let task = Task { await load(everything: everything, now: now) }
-        current = task
-        isRefreshing = true
-        await task.value
-        if current == task {
+        if let current {
+            if everything { wantsEverything = true }
+            await current.value
+            if wantsEverything {
+                wantsEverything = false
+                await refresh(everything: true)
+            }
+            return
+        }
+        turn += 1
+        let mine = turn
+        let task = Task {
+            await load(everything: everything, now: now)
+            guard mine == turn else { return }
             current = nil
             isRefreshing = false
         }
+        current = task
+        isRefreshing = true
+        await task.value
     }
 
     func refreshActivity(thorough: Bool = true) async {
@@ -116,12 +134,14 @@ final class WorkModel {
         let servers = await source.scan(inside: Self.everywhere)
         guard run == generation else { return }
         reading = servers
+        hasReadServers = true
         rebuild()
         var agents = await present
         guard run == generation else { return }
         let known = Dictionary(self.agents.compactMap { agent in agent.session.map { ($0, agent.usage) } }) { $1 }
         for index in agents.indices { agents[index].usage = agents[index].session.flatMap { known[$0] ?? nil } }
         self.agents = agents
+        hasReadAgents = true
         rebuild()
         guard thorough else { return }
         await adoptRepositories(run)
@@ -141,7 +161,7 @@ final class WorkModel {
     }
 
     func restAgents() async {
-        guard current == nil, hasLoaded, !states.isEmpty else { return }
+        guard current == nil, hasLoaded else { return }
         await refreshActivity(thorough: false)
     }
 
@@ -162,6 +182,8 @@ final class WorkModel {
             repositories = found.filter { !preferences.hidden.contains($0.id) }
             visited = []
             discoveredAt = now
+            denied = await source.deniedFolders(in: preferences.search)
+            guard run == generation else { return }
         }
         if everything || now.timeIntervalSince(localAt) > 3 {
             await loadStates(run)
@@ -186,7 +208,7 @@ final class WorkModel {
             guard !repositories.contains(where: { $0.id == found.id }), !preferences.hidden.contains(found.id) else { continue }
             repositories.append(found)
             preferences.known = repositories.map(\.id) + preferences.known.filter(preferences.hidden.contains)
-            guard let state = try? await source.state(of: found), run == generation else { continue }
+            guard let state = try? await source.state(of: found, in: search), run == generation else { continue }
             states[found.id] = state
             rebuild()
         }
@@ -194,11 +216,12 @@ final class WorkModel {
 
     private func loadStates(_ run: Int) async {
         let source = source
+        let search = preferences.search
         var found: [String: RepositoryState] = [:]
         var failed: [Repository] = []
         await withTaskGroup(of: (Repository, RepositoryState?).self) { group in
             for repository in repositories {
-                group.addTask { (repository, try? await source.state(of: repository)) }
+                group.addTask { (repository, try? await source.state(of: repository, in: search)) }
             }
             for await (repository, state) in group {
                 if let state { found[repository.id] = state } else { failed.append(repository) }
@@ -274,9 +297,9 @@ final class WorkModel {
         if let stopRequest, !reading.servers.contains(where: { $0.identity == stopRequest }) { self.stopRequest = nil }
     }
 
-    func isOpen(_ group: RepositoryGroup) -> Bool { group.active.isEmpty == toggled.contains(group.id) }
+    func isOpen(_ group: RepositoryGroup) -> Bool { openChoices[group.id] ?? !group.active.isEmpty }
 
-    func toggle(_ group: RepositoryGroup) { toggled.formSymmetricDifference([group.id]) }
+    func toggle(_ group: RepositoryGroup) { openChoices[group.id] = !isOpen(group) }
 
     func reveal(_ item: WorkItem) {
         if let group = groups.first(where: { $0.id == item.repository.id }), !isOpen(group) { toggle(group) }

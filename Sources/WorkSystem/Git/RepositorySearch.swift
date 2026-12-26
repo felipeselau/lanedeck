@@ -19,12 +19,15 @@ public struct RepositorySearch: Sendable {
     }
 
     public func allows(_ path: String) -> Bool {
-        if includesPersonalFolders || chosen.contains(where: { WorkList.contains(path, in: $0) }) { return true }
+        if chosen.contains(where: { WorkList.contains(path, in: $0) }) { return true }
+        if path.hasPrefix("/Volumes/") { return false }
+        if includesPersonalFolders { return true }
         return !(Self.personal + ["Library/Mobile Documents"]).contains { WorkList.contains(path, in: home + "/" + $0) }
     }
 
     func repositories() -> [Repository] {
         var search = GitSearch(volume: DiskPath.information(home)?.st_dev)
+        search.allows = allows
         let outside = Self.media.union(Self.personal)
         for name in (try? FileManager.default.contentsOfDirectory(atPath: home)) ?? [] where !outside.contains(name) {
             search.visitChild(name, of: home, remaining: Self.depth)
@@ -38,10 +41,17 @@ public struct RepositorySearch: Sendable {
         return search.repositories
     }
 
+    public func deniedFolders() -> [String] {
+        guard includesPersonalFolders else { return [] }
+        return Self.personal.map { home + "/" + $0 }.filter {
+            DiskPath.isRealDirectory($0) && (try? FileManager.default.contentsOfDirectory(atPath: $0)) == nil
+        }
+    }
+
     func repository(containing path: String) -> Repository? {
         var folder = path
         while folder != "/", folder != home, !folder.isEmpty, allows(folder) {
-            if DiskPath.exists(folder + "/.git") { return GitSearch.store(of: folder).map(GitSearch.repository) }
+            if DiskPath.exists(folder + "/.git") { return GitSearch.store(of: folder, where: allows).map(GitSearch.repository) }
             folder = DiskPath.parent(of: folder)
         }
         return nil
@@ -49,6 +59,10 @@ public struct RepositorySearch: Sendable {
 }
 
 extension GitReader {
+    public func deniedFolders(in search: RepositorySearch) async -> [String] {
+        await DiskPath.offCooperativePool { search.deniedFolders() }
+    }
+
     public func repositories(in search: RepositorySearch) async -> [Repository] {
         await DiskPath.offCooperativePool { search.repositories() }
     }

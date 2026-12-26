@@ -43,6 +43,8 @@ public struct AgentPresence: Hashable, Sendable {
         self.usage = usage
     }
 
+    public var rowID: String { session ?? "\(kind) \(pid.map(String.init) ?? workingDirectory)" }
+
     public var isWaiting: Bool { if case .waiting = activity { true } else { false } }
 
     public var rank: Int {

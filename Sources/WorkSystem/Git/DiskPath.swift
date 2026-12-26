@@ -45,12 +45,12 @@ enum DiskPath {
 }
 
 enum GitFolder {
-    static func directory(of worktree: String) -> String? {
+    static func directory(of worktree: String, where allows: (String) -> Bool = { _ in true }) -> String? {
         let entry = worktree + "/.git"
-        guard let resolved = DiskPath.resolved(entry) else { return nil }
+        guard let resolved = DiskPath.resolved(entry), allows(resolved) else { return nil }
         if DiskPath.isRealDirectory(resolved) { return resolved }
         guard let line = DiskPath.firstLine(resolved), line.hasPrefix("gitdir: ") else { return nil }
-        return DiskPath.resolved(absolute(String(line.dropFirst(8)), from: worktree))
+        return DiskPath.resolved(absolute(String(line.dropFirst(8)), from: worktree)).flatMap { allows($0) ? $0 : nil }
     }
 
     static func common(of gitDirectory: String) -> String? {

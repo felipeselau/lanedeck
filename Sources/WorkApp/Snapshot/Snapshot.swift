@@ -30,6 +30,11 @@ enum Snapshot {
             await model.refresh(everything: true)
         },
         Scene(name: "agents") { model, _ in model.tab = .agents },
+        Scene(name: "panel-closed") { model, source in
+            source.denied = ["/Users/you/Desktop"]
+            await model.refresh(everything: true)
+            model.groups.prefix(2).forEach(model.toggle)
+        },
         Scene(name: "servers") { model, _ in model.tab = .servers },
         Scene(name: "servers-stop") { model, _ in
             model.tab = .servers

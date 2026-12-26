@@ -5,14 +5,14 @@ struct RepositoriesTab: View {
     let model: WorkModel
     let actions: PanelActions
     let now: Date
-    @FocusState private var focus: WorkItem.ID?
+    @FocusState private var focus: AnyHashable?
 
     var body: some View {
         if !model.groups.isEmpty {
             ScrollViewReader { reader in
                 PanelList {
                     ForEach(model.groups) { group in
-                        RepositoryHeader(group: group, model: model)
+                        RepositoryHeader(group: group, model: model, focus: $focus).id(group.id)
                         if model.isOpen(group) {
                             ForEach(group.items) { item in
                                 WorkRow(item: item, model: model, actions: actions, now: now, focus: $focus).id(item.id)
@@ -21,12 +21,16 @@ struct RepositoriesTab: View {
                     }
                     if offersPersonalFolders { PersonalFoldersOffer(model: model, include: actions.includePersonalFolders) }
                 }
-                .arrowKeys(over: model.groups.filter(model.isOpen).flatMap(\.items).map(\.id), focus: $focus)
+                .arrowKeys(over: stops, focus: $focus)
+                .onKeyPress(.leftArrow) { setOpen(false) }
+                .onKeyPress(.rightArrow) { setOpen(true) }
                 .onChange(of: model.revealed, initial: true) { _, revealed in
                     guard let revealed else { return }
-                    reader.scrollTo(revealed)
-                    focus = revealed
-                    model.finishReveal()
+                    Task {
+                        reader.scrollTo(revealed)
+                        focus = revealed
+                        model.finishReveal()
+                    }
                 }
             }
         } else if !model.hasLoaded {
@@ -34,7 +38,7 @@ struct RepositoriesTab: View {
         } else {
             EmptyPage(
                 symbol: "folder", title: L("No repository found"),
-                detail: model.preferences.includesPersonalFolders
+                detail: !model.denied.isEmpty ? StepText.denied(model.denied) : model.preferences.includesPersonalFolders
                     ? L("Your home folder was searched. Choose a folder if your code is somewhere else.")
                     : L("Your home folder was searched, except Desktop, Documents, Downloads and iCloud Drive, which need your permission."),
                 button: model.preferences.includesPersonalFolders ? L("Choose Folder…") : L("Include These Folders"),
@@ -45,6 +49,17 @@ struct RepositoriesTab: View {
         }
     }
 
+    private var stops: [AnyHashable] {
+        model.groups.flatMap { group in [AnyHashable(group.id)] + (model.isOpen(group) ? group.items.map { AnyHashable($0.id) } : []) }
+    }
+
+    private func setOpen(_ isOpen: Bool) -> KeyPress.Result {
+        guard let group = model.groups.first(where: { AnyHashable($0.id) == focus }), !group.items.isEmpty, model.isOpen(group) != isOpen
+        else { return .ignored }
+        model.toggle(group)
+        return .handled
+    }
+
     private var offersPersonalFolders: Bool {
         model.hasLoaded && !model.preferences.includesPersonalFolders && model.preferences.offersPersonalFolders
     }
@@ -53,6 +68,7 @@ struct RepositoriesTab: View {
 private struct RepositoryHeader: View {
     let group: RepositoryGroup
     let model: WorkModel
+    let focus: FocusState<AnyHashable?>.Binding
 
     private var isOpen: Bool { model.isOpen(group) }
 
@@ -67,6 +83,7 @@ private struct RepositoryHeader: View {
                     .opacity(group.items.isEmpty ? 0 : 1)
                 Text(group.repository.name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
+                if needsYou { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).font(.subheadline) }
                 Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(.horizontal, 10)
@@ -74,16 +91,20 @@ private struct RepositoryHeader: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusable(false)
+        .rowFocus(focus, id: group.id) { model.toggle(group) }
         .padding(.top, 4)
         .help((path as NSString).abbreviatingWithTildeInPath)
         .contextMenu {
             Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
             Button(L("Hide This Repository")) { Task { await model.hide(group.repository) } }
         }
-        .accessibilityLabel("\(group.repository.name), \(detail)")
+        .accessibilityLabel([group.repository.name, detail, needsYou ? L("needs you") : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityValue(isOpen ? L("Expanded") : L("Collapsed"))
         .accessibilityAddTraits(.isHeader)
     }
+
+    private var needsYou: Bool { group.needsAttention && !isOpen }
 
     private var path: String {
         let store = group.repository.commonDirectory

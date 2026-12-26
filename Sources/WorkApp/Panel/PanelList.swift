@@ -22,7 +22,9 @@ struct LinkedRow<Trailing: View>: View {
     let tint: Color
     let title: String
     let context: String?
-    let detail: String
+    let detail: [String]
+    var note: String?
+    var noteHelp = ""
     let path: String
     let open: (() -> Void)?
     let focus: FocusState<AnyHashable?>.Binding
@@ -33,7 +35,7 @@ struct LinkedRow<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             if let open {
-                Button(action: open) { summary }.buttonStyle(.plain).accessibilityHint(L("Shows its branch"))
+                Button(action: open) { summary }.buttonStyle(.plain).focusable(false).accessibilityHint(L("Shows its branch"))
             } else {
                 summary.accessibilityElement(children: .combine)
             }
@@ -42,23 +44,9 @@ struct LinkedRow<Trailing: View>: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.primary.opacity(isHovered && open != nil ? 0.05 : 0)) }
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2)
-                .opacity(focus.wrappedValue == id ? 1 : 0)
-        }
-        .focusable()
-        .focusEffectDisabled()
-        .focused(focus, equals: id)
-        .onKeyPress(.return) { activate() }
-        .onKeyPress(.space) { activate() }
+        .rowFocus(focus, id: id, activate: open)
         .onHover { isHovered = $0 }
         .help((path as NSString).abbreviatingWithTildeInPath)
-    }
-
-    private func activate() -> KeyPress.Result {
-        guard let open else { return .ignored }
-        open()
-        return .handled
     }
 
     private var summary: some View {
@@ -68,8 +56,18 @@ struct LinkedRow<Trailing: View>: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(title).fontWeight(.semibold).truncationMode(.middle).layoutPriority(1)
                     if let context { Text(context).foregroundStyle(.secondary).truncationMode(.middle) }
+                    if let note {
+                        Spacer(minLength: 4)
+                        Text(note).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).layoutPriority(2).help(noteHelp)
+                    }
                 }
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).truncationMode(.middle)
+                HStack(spacing: 0) {
+                    ForEach(Array(detail.enumerated()), id: \.offset) { index, part in
+                        if index > 0 { Text(verbatim: "  ·  ").layoutPriority(3) }
+                        Text(part).truncationMode(.middle).layoutPriority(index == 1 ? 2 : 0)
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer(minLength: 0)
@@ -79,13 +77,35 @@ struct LinkedRow<Trailing: View>: View {
 }
 
 extension View {
-    func arrowKeys<ID: Hashable>(over ids: [ID], focus: FocusState<ID?>.Binding) -> some View {
+    func rowFocus(_ focus: FocusState<AnyHashable?>.Binding, id: AnyHashable, activate: (() -> Void)?) -> some View {
+        func press() -> KeyPress.Result {
+            activate?()
+            return activate == nil ? .ignored : .handled
+        }
+        return overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2)
+                .opacity(focus.wrappedValue == id ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused(focus, equals: id)
+        .onKeyPress(.return) { press() }
+        .onKeyPress(.space) { press() }
+    }
+
+    func arrowKeys(over ids: [AnyHashable], focus: FocusState<AnyHashable?>.Binding) -> some View {
         func move(_ step: Int) -> KeyPress.Result {
             guard !ids.isEmpty else { return .ignored }
             let index = focus.wrappedValue.flatMap(ids.firstIndex(of:)).map { $0 + step } ?? (step > 0 ? 0 : ids.count - 1)
             focus.wrappedValue = ids[min(max(index, 0), ids.count - 1)]
             return .handled
         }
-        return onKeyPress(.downArrow) { move(1) }.onKeyPress(.upArrow) { move(-1) }
+        let whole = AnyHashable("whole list")
+        return focusable()
+            .focusEffectDisabled()
+            .focused(focus, equals: whole)
+            .onAppear { if focus.wrappedValue == nil { focus.wrappedValue = whole } }
+            .onKeyPress(.downArrow) { move(1) }.onKeyPress(.upArrow) { move(-1) }
     }
 }
