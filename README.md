@@ -1,10 +1,90 @@
 # Lanedeck
 
-A menu bar app for macOS 14 and later. One lane per branch in progress, with its agent, worktree, local server, Git state and pull request.
+[English](#english)
 
-- Build the app: `scripts/bundle.sh`
-- Run the tests: `scripts/test.sh`
+Uma raia na barra de menus para cada branch em andamento: agente, worktree, servidor local, estado do Git, pull request e checks em uma linha.
 
-It reads repositories and changes them in one way only: it removes the worktree of a merged branch, after checking it and asking. See `CLAUDE.md` for the safety rules and `docs/CONTRACT.md` for the modules.
+<p>
+<img src="docs/images/repositorios.png" width="270" alt="Aba Repositórios, com as branches em andamento de cada repositório">
+<img src="docs/images/agentes.png" width="270" alt="Aba Agentes, com a sessão que espera resposta primeiro">
+<img src="docs/images/servidores.png" width="270" alt="Aba Servidores, com porta, CPU e memória">
+</p>
 
-The app icon is drawn by the app itself. `scripts/icon.sh` writes `Resources/AppIcon.icns`.
+- **Repositórios:** encontrados sozinhos na pasta pessoal. O que precisa de você fica no topo.
+- **Agentes:** sessões abertas do Claude Code, Codex, Cursor, OpenCode e Gemini, com tokens e custo estimado para o Claude Code.
+- **Servidores:** servidores locais abertos, com porta, projeto, branch, CPU e memória.
+
+## Baixar
+
+[Baixe a versão mais recente](https://github.com/felipeselau/lanedeck/releases/latest). É grátis, para macOS 14 ou mais novo em Macs com chip Apple.
+
+O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura. Para liberar, abra o app uma vez, vá em Ajustes do Sistema > Privacidade e Segurança e clique em Abrir Mesmo Assim. Os passos completos estão em [`docs/INSTALL.md`](docs/INSTALL.md).
+
+## O que ele lê no Mac
+
+- Os repositórios Git da pasta pessoal, sem `fetch`. Mesa, Documentos, Downloads e iCloud Drive só entram se você incluir.
+- Os processos do seu usuário: pasta, comando, portas abertas, CPU e memória.
+- Pull requests e checks, pelo `gh` em que você já entrou. O app não lê nem guarda o token.
+- As sessões do Claude Code, por `claude agents --json`. Dos arquivos de sessão em `~/.claude/projects`, só identificadores, modelo e contagem de tokens, nunca o texto das conversas.
+
+Não há telemetria, e o app não pede a permissão de Acessibilidade.
+
+## O que ele altera
+
+Só duas coisas, sempre depois de confirmação: parar um servidor e fechar uma raia.
+
+> **Atenção:** fechar uma raia remove a pasta da worktree com `git worktree remove`. Os arquivos ignorados pelo Git que estão nela, como `.env` e `node_modules`, são apagados **sem passar pelo Lixo**. O app lista esses arquivos antes de confirmar. A branch continua no repositório.
+
+## Desenvolvimento
+
+```bash
+scripts/bundle.sh
+scripts/test.sh
+```
+
+As regras de segurança estão em [`CLAUDE.md`](CLAUDE.md), os módulos em [`docs/CONTRACT.md`](docs/CONTRACT.md) e o lançamento em [`docs/RELEASING.md`](docs/RELEASING.md).
+
+## Licença
+
+© 2026 Luiz Felipe Scheffer Selau. **Todos os direitos reservados.** O código está público apenas para consulta; não há licença para copiar, modificar, distribuir ou usar comercialmente sem autorização por escrito. Veja [`LICENSE`](LICENSE).
+
+---
+
+## English
+
+One lane in the menu bar for each branch in progress: agent, worktree, local server, Git state, pull request and checks in one line.
+
+<p>
+<img src="docs/images/repositories.png" width="270" alt="Repositories tab, with the branches in progress in each repository">
+<img src="docs/images/agents.png" width="270" alt="Agents tab, with the session that waits for an answer first">
+<img src="docs/images/servers.png" width="270" alt="Servers tab, with port, CPU and memory">
+</p>
+
+- **Repositories:** found in your home folder without setup. What needs you is on top.
+- **Agents:** open sessions of Claude Code, Codex, Cursor, OpenCode and Gemini, with tokens and an estimated cost for Claude Code.
+- **Servers:** open local servers, with port, project, branch, CPU and memory.
+
+### Download
+
+[Download the latest version](https://github.com/felipeselau/lanedeck/releases/latest). It is free, for macOS 14 or later on Macs with Apple silicon.
+
+Apple has not notarised the app, so macOS blocks the first launch. To allow it, open the app once, go to System Settings > Privacy & Security and click Open Anyway. The full steps are in [`docs/INSTALL.md`](docs/INSTALL.md).
+
+### What it reads on your Mac
+
+- The Git repositories in your home folder, with no `fetch`. Desktop, Documents, Downloads and iCloud Drive are read only if you include them.
+- Your own processes: folder, command, open ports, CPU and memory.
+- Pull requests and checks, through the `gh` you are already signed in to. The app never reads or stores the token.
+- Claude Code sessions, through `claude agents --json`. From the session files in `~/.claude/projects`, only identifiers, model and token counts, never the text of conversations.
+
+There is no telemetry, and the app does not ask for the Accessibility permission.
+
+### What it changes
+
+Two things only, always after you confirm: stopping a server and closing a lane.
+
+> **Warning:** closing a lane removes the worktree folder with `git worktree remove`. Files in it that Git ignores, such as `.env` and `node_modules`, are deleted **without going to the Trash**. The app lists them before you confirm. The branch stays in the repository.
+
+### Licence
+
+© 2026 Luiz Felipe Scheffer Selau. **All rights reserved.** The code is public for reference only; there is no licence to copy, modify, distribute or use it commercially without written permission. See [`LICENSE`](LICENSE).
