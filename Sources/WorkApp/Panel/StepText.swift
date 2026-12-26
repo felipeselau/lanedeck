@@ -78,6 +78,10 @@ enum StepText {
         return "≈ US$ \(amount)"
     }
 
+    static var estimateNote: String {
+        L("An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount.")
+    }
+
     static func tokens(_ count: Int) -> String { count.formatted(.number.notation(.compactName).locale(L10n.locale)) }
 
     static func presence(_ agent: AgentPresence) -> String {

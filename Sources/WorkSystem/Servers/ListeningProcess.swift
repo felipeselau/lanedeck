@@ -21,7 +21,7 @@ struct ListeningProcess {
         )
         name = program.name
         isTool = program.isTool(listeningOn: ports)
-        self.ports = ports
+        self.ports = ServerList.ordered(ports)
         workingDirectory = directory
     }
 }

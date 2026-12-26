@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NSWorkspace.shared.open(url)
             },
             chooseFolder: { [weak self] in self?.chooseFolder() },
+            includePersonalFolders: { [weak self] in Task { await self?.model.includePersonalFolders(true) } },
             settings: { [weak self] in self?.showSettings() },
             quit: { NSApp.terminate(nil) }
         ))
@@ -45,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         chooser.canChooseDirectories = true
         chooser.allowsMultipleSelection = true
         chooser.prompt = L("Choose")
-        chooser.message = L("Choose the folder that holds your repositories.")
+        chooser.message = L("Choose a folder that holds repositories.")
         NSApp.activate(ignoringOtherApps: true)
         guard chooser.runModal() == .OK else { return }
         model.preferences.addRoots(chooser.urls)

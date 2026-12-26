@@ -45,6 +45,16 @@ enum SampleWork {
                         branch("faster-invoices", "f6", "Load invoices in one query", hours: 28, nil) { $0.unpushed = 1 },
                     ]
                 ),
+                RepositoryState(
+                    repository: Repository(commonDirectory: "/Users/you/code/design-tokens/.git", name: "design-tokens"),
+                    defaultBranch: "main", hasRemote: true, github: nil,
+                    branches: [
+                        branch("main", "g7", "Rename the spacing scale", hours: 200, "/Users/you/code/design-tokens") {
+                            $0.isDefault = true
+                            $0.worktree?.isMain = true
+                        },
+                    ]
+                ),
             ],
             remote: [
                 shop: [
@@ -58,6 +68,7 @@ enum SampleWork {
                 server(4101, "vite", 5173, "/Users/you/code/storefront-pix", cpu: 3, memory: 214_000_000),
                 server(4102, "next", 3000, "/Users/you/code/storefront-search", cpu: 0, memory: 402_000_000),
                 server(4103, "rails", 3001, "/Users/you/code/orders-api", cpu: 1, memory: 186_000_000),
+                server(4104, "postgres", 5432, "/opt/homebrew/var/postgresql@17", cpu: 0, memory: 42_000_000),
             ],
             agents: [
                 agent(.claudeCode, .waiting(.permission), "/Users/you/code/storefront-pix", session: "s1"),

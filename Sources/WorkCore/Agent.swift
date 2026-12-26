@@ -43,6 +43,8 @@ public struct AgentPresence: Hashable, Sendable {
         self.usage = usage
     }
 
+    public var isWaiting: Bool { if case .waiting = activity { true } else { false } }
+
     public var rank: Int {
         switch activity {
         case .waiting: 0

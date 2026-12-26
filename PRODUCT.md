@@ -20,7 +20,7 @@ One line per branch in progress. What was I working on, what is left, what can I
 
 ## Capabilities
 
-Finds repositories and worktrees in chosen folders. Shows uncommitted and unpushed work, the pull request, its checks, and the local server with its port, processor and memory use. Opens the browser, editor, terminal or GitHub. Stops a server. Closes a finished branch's worktree.
+Finds repositories and worktrees in the home folder by itself, and in other folders on request. Separates repositories, agents and servers in three tabs. Shows uncommitted and unpushed work, the pull request, its checks, and the local server with its port, processor and memory use. Opens the browser, editor, terminal or GitHub. Stops a server. Closes a finished branch's worktree.
 
 ## Constraints
 

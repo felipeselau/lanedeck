@@ -21,6 +21,13 @@ final class WorkModel {
         var isWorking = false
     }
 
+    enum Tab: Int, CaseIterable { case repositories, agents, servers }
+
+    struct Linked<Value: Equatable>: Equatable {
+        var value: Value
+        var item: WorkItem?
+    }
+
     enum Notice: Equatable {
         case closed(String)
         case serverStopped(String)
@@ -32,7 +39,12 @@ final class WorkModel {
 
     let preferences: Preferences
     private(set) var items: [WorkItem] = []
-    private(set) var unattached: [AgentPresence] = []
+    private(set) var groups: [RepositoryGroup] = []
+    private(set) var agentRows: [Linked<AgentPresence>] = []
+    private(set) var serverRows: [Linked<LocalServer>] = []
+    private(set) var revealed: WorkItem.ID?
+    var tab = Tab.repositories
+    var toggled: Set<String> = []
     private(set) var hasLoaded = false
     private(set) var isRefreshing = false
     private(set) var access: GitHubReader.Access?
@@ -45,7 +57,8 @@ final class WorkModel {
     var notice: Notice?
 
     var hasGit: Bool { source.hasGit }
-    var attentionCount: Int { items.count { $0.section == .attention } }
+    var unattached: [AgentPresence] { agentRows.filter { $0.item == nil }.map(\.value) }
+    var attentionCount: Int { items.count { $0.section == .attention } + unattached.count(where: \.isWaiting) }
 
     @ObservationIgnored private let source: WorkSource
     @ObservationIgnored private var repositories: [Repository] = []
@@ -57,6 +70,7 @@ final class WorkModel {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var discoveredAt = Date.distantPast
     @ObservationIgnored private var localAt = Date.distantPast
+    @ObservationIgnored private var visited: Set<String> = []
     @ObservationIgnored private var remoteAt = Date.distantPast
 
     init(source: WorkSource, preferences: Preferences) {
@@ -76,7 +90,10 @@ final class WorkModel {
         reading = ServerScanner.Reading(servers: [], tools: [])
         agents = []
         items = []
-        unattached = []
+        groups = []
+        agentRows = []
+        serverRows = []
+        visited = []
         hasLoaded = false
         await refresh(everything: true)
     }
@@ -95,10 +112,8 @@ final class WorkModel {
 
     func refreshActivity(thorough: Bool = true) async {
         let run = generation
-        let folders = folders
-        let roots = preferences.roots.map { $0.resolvingSymlinksInPath().path }
-        async let present = source.agents(near: folders + roots, thorough: thorough)
-        let servers = await source.scan(inside: folders)
+        async let present = source.agents(near: Self.everywhere, thorough: thorough)
+        let servers = await source.scan(inside: Self.everywhere)
         guard run == generation else { return }
         reading = servers
         rebuild()
@@ -109,6 +124,8 @@ final class WorkModel {
         self.agents = agents
         rebuild()
         guard thorough else { return }
+        await adoptRepositories(run)
+        guard run == generation else { return }
         for index in agents.indices {
             if let session = agents[index].session { agents[index].usage = await source.usage(ofSession: session) }
         }
@@ -134,14 +151,16 @@ final class WorkModel {
 
     private func load(everything: Bool, now: Date) async {
         let run = generation
-        guard hasGit, !preferences.roots.isEmpty else {
+        guard hasGit else {
             hasLoaded = true
             return
         }
         if everything || now.timeIntervalSince(discoveredAt) > 300 {
-            let found = await source.repositories(in: preferences.roots)
+            let found = await source.repositories(in: preferences.search)
             guard run == generation else { return }
-            repositories = found
+            preferences.known = found.map(\.id)
+            repositories = found.filter { !preferences.hidden.contains($0.id) }
+            visited = []
             discoveredAt = now
         }
         if everything || now.timeIntervalSince(localAt) > 3 {
@@ -155,6 +174,21 @@ final class WorkModel {
         if everything || now.timeIntervalSince(remoteAt) > (isWaitingForChecks ? 30 : 90) {
             await loadRemote(run)
             if run == generation { remoteAt = now }
+        }
+    }
+
+    private func adoptRepositories(_ run: Int) async {
+        let places = Set((agents.map(\.workingDirectory) + reading.servers.map(\.workingDirectory)).filter { owner(of: $0) == nil })
+        let search = preferences.search
+        for place in places.subtracting(visited).sorted() {
+            visited.insert(place)
+            guard let found = await source.repository(containing: place, in: search), run == generation else { continue }
+            guard !repositories.contains(where: { $0.id == found.id }), !preferences.hidden.contains(found.id) else { continue }
+            repositories.append(found)
+            preferences.known = repositories.map(\.id) + preferences.known.filter(preferences.hidden.contains)
+            guard let state = try? await source.state(of: found), run == generation else { continue }
+            states[found.id] = state
+            rebuild()
         }
     }
 
@@ -222,11 +256,52 @@ final class WorkModel {
 
     private func rebuild() {
         let ordered = repositories.compactMap { states[$0.id] }
+        var board = WorkList.groups(ordered, remote: remote, servers: reading.servers, agents: agents)
         let fresh = WorkList.items(ordered, remote: remote, servers: reading.servers, agents: agents)
         if fresh != items { items = fresh }
-        let loose = agents.filter { owner(of: $0.workingDirectory) == nil }.sorted { $0.rank < $1.rank }
-        if loose != unattached { unattached = loose }
+        let byFolder = Dictionary(board.flatMap(\.items).compactMap { item in item.branch.worktree.map { ($0.path, item) } }) { $1 }
+        board += unreadable.map { RepositoryGroup(repository: $0, isReadable: false) }
+        if board != groups { groups = board }
+        func linked<Value>(_ value: Value, at directory: String) -> Linked<Value> {
+            Linked(value: value, item: owner(of: directory).flatMap { byFolder[$0] })
+        }
+        let presences = agents.sorted { ($0.rank, $0.workingDirectory) < ($1.rank, $1.workingDirectory) }
+            .map { linked($0, at: $0.workingDirectory) }
+        if presences != agentRows { agentRows = presences }
+        let open = ServerList.withoutHelpers(reading.servers).sorted { ($0.ports.first ?? 0) < ($1.ports.first ?? 0) }.map { linked($0, at: $0.workingDirectory) }
+        let tied = open.filter { $0.item != nil } + open.filter { $0.item == nil }
+        if tied != serverRows { serverRows = tied }
         if let stopRequest, !reading.servers.contains(where: { $0.identity == stopRequest }) { self.stopRequest = nil }
+    }
+
+    func isOpen(_ group: RepositoryGroup) -> Bool { group.active.isEmpty == toggled.contains(group.id) }
+
+    func toggle(_ group: RepositoryGroup) { toggled.formSymmetricDifference([group.id]) }
+
+    func reveal(_ item: WorkItem) {
+        if let group = groups.first(where: { $0.id == item.repository.id }), !isOpen(group) { toggle(group) }
+        tab = .repositories
+        expanded = item.id
+        revealed = item.id
+    }
+
+    func finishReveal() { revealed = nil }
+
+    func revealAttention() {
+        if let item = items.first, item.section == .attention { reveal(item) } else { tab = .agents }
+    }
+
+    func hide(_ repository: Repository) async {
+        preferences.hide(repository)
+        repositories.removeAll { $0.id == repository.id }
+        unreadable.removeAll { $0.id == repository.id }
+        states[repository.id] = nil
+        rebuild()
+    }
+
+    func includePersonalFolders(_ isIncluded: Bool) async {
+        preferences.includesPersonalFolders = isIncluded
+        await rootsChanged()
     }
 
     func panelClosed() {
@@ -265,9 +340,8 @@ final class WorkModel {
     private func makeRequest(for item: WorkItem, wasUpdated: Bool = false) async -> CloseRequest {
         var review = await source.reviewClose(of: item)
         let path = item.branch.worktree?.path ?? ""
-        let near = folders + preferences.roots.map { $0.resolvingSymlinksInPath().path }
-        async let present = source.agents(near: near, thorough: true)
-        let reading = await source.scan(inside: folders)
+        async let present = source.agents(near: Self.everywhere, thorough: true)
+        let reading = await source.scan(inside: Self.everywhere)
         let agents = await present
         var fresh = item
         fresh.servers = reading.servers.filter { owner(of: $0.workingDirectory) == path }
@@ -277,6 +351,8 @@ final class WorkModel {
         let above = agents.filter { $0.workingDirectory != path && WorkList.contains(path, in: $0.workingDirectory) }
         return CloseRequest(item: fresh, review: review, tools: tools, agentsAbove: above, wasUpdated: wasUpdated)
     }
+
+    private static let everywhere = ["/"]
 
     private func owner(of directory: String) -> String? {
         folders.filter { WorkList.contains(directory, in: $0) }.max { $0.count < $1.count }

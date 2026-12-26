@@ -7,7 +7,6 @@ enum Snapshot {
     private struct Scene {
         var name: String
         var prepare: (WorkModel, SampleSource) async -> Void = { _, _ in }
-        var hasRoots = true
         var loads = true
         var isSettings = false
     }
@@ -30,10 +29,27 @@ enum Snapshot {
             source.problem = .signedOut
             await model.refresh(everything: true)
         },
-        Scene(name: "first-run", hasRoots: false),
+        Scene(name: "agents") { model, _ in model.tab = .agents },
+        Scene(name: "servers") { model, _ in model.tab = .servers },
+        Scene(name: "servers-stop") { model, _ in
+            model.tab = .servers
+            model.stopRequest = model.serverRows.first?.value.identity
+        },
         Scene(name: "empty") { model, source in
             source.states = []
+            source.agents = []
+            source.servers = []
             await model.refresh(everything: true)
+        },
+        Scene(name: "empty-agents") { model, source in
+            source.agents = []
+            await model.refreshActivity()
+            model.tab = .agents
+        },
+        Scene(name: "empty-servers") { model, source in
+            source.servers = []
+            await model.refreshActivity()
+            model.tab = .servers
         },
         Scene(name: "loading", loads: false),
         Scene(name: "settings", isSettings: true),
@@ -61,7 +77,7 @@ enum Snapshot {
         let suite = "snapshot-\(UUID().uuidString)"
         guard let store = UserDefaults(suiteName: suite) else { return }
         defer { store.removePersistentDomain(forName: suite) }
-        if scene.hasRoots { store.set(["/Users/you/code"], forKey: "roots") }
+        if scene.isSettings { store.set(["/Volumes/Work"], forKey: "roots") }
         let source = SampleWork.source()
         let model = WorkModel(source: source, preferences: Preferences(store: store))
         if scene.loads { await model.refresh(everything: true) }

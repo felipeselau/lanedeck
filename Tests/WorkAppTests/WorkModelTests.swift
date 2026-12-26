@@ -34,6 +34,70 @@ import WorkCore
         #expect(model.items.allSatisfy { item in !item.agents.contains { $0.workingDirectory == "/Users/you/code" } })
     }
 
+    @Test func everyRepositoryIsListedEvenWithNothingInProgress() async {
+        let (model, _) = await make()
+        #expect(model.groups.map(\.repository.name) == ["storefront", "orders-api", "design-tokens"])
+        #expect(model.groups.last?.active.isEmpty == true)
+        #expect(model.groups.last?.quiet.map(\.branch.name) == ["main"])
+        #expect(model.groups.map(model.isOpen) == [true, true, false])
+    }
+
+    @Test func agentsAndServersOutsideRepositoriesAreListedToo() async {
+        let (model, _) = await make()
+        #expect(model.agentRows.count == 4)
+        #expect(model.agentRows.first?.value.isWaiting == true)
+        #expect(model.agentRows.first?.item?.branch.name == "checkout-pix")
+        #expect(model.agentRows.count { $0.item == nil } == 1)
+        #expect(model.serverRows.map(\.value.name) == ["next", "rails", "vite", "postgres"])
+        #expect(model.serverRows.last?.item == nil)
+    }
+
+    @Test func aRowLeadsToItsLaneAndOpensAClosedRepository() async throws {
+        let (model, _) = await make()
+        model.tab = .servers
+        let group = try #require(model.groups.first { $0.repository.name == "design-tokens" })
+        model.reveal(try #require(group.items.first))
+        #expect(model.tab == .repositories)
+        #expect(model.isOpen(group))
+        #expect(model.expanded == group.items.first?.id)
+    }
+
+    @Test func theNoticeLeadsToALooseAgentWhenOnlyItWaits() async {
+        let (model, source) = await make {
+            $0.states = []
+            $0.servers = []
+            $0.agents = [AgentPresence(kind: .claudeCode, activity: .waiting(.permission), workingDirectory: "/tmp/x", session: "x")]
+        }
+        #expect(model.attentionCount == 1)
+        model.revealAttention()
+        #expect(model.tab == .agents)
+        _ = source
+    }
+
+    @Test func anOpenAgentBringsItsRepositoryAndItIsRemembered() async throws {
+        let (model, source) = await make { source in
+            let moved = source.states.removeLast()
+            source.elsewhere = [moved]
+        }
+        #expect(!model.groups.contains { $0.repository.name == "design-tokens" })
+        source.agents.append(AgentPresence(kind: .codex, activity: .open, workingDirectory: "/Users/you/code/design-tokens/src"))
+        await model.refreshActivity()
+        #expect(model.groups.contains { $0.repository.name == "design-tokens" })
+        #expect(model.preferences.known.contains("/Users/you/code/design-tokens/.git"))
+        #expect(model.agentRows.contains { $0.item?.repository.name == "design-tokens" })
+    }
+
+    @Test func aHiddenRepositoryStaysHiddenUntilShownAgain() async throws {
+        let (model, _) = await make()
+        let repository = try #require(model.groups.first?.repository)
+        await model.hide(repository)
+        await model.refresh(everything: true)
+        #expect(!model.groups.contains { $0.repository == repository })
+        model.preferences.unhide(repository.id)
+        await model.refresh(everything: true)
+        #expect(model.groups.contains { $0.repository == repository })
+    }
+
     @Test func closingWarnsAboutAnAgentInAFolderAbove() async throws {
         let (model, _) = await make()
         await model.askToClose(try finished(model))
@@ -168,15 +232,13 @@ import WorkCore
         #expect(model.items.allSatisfy { $0.remote == nil })
     }
 
-    @Test func removingTheLastFolderEmptiesTheList() async {
-        let (model, _) = await make()
-        model.preferences.roots.forEach(model.preferences.removeRoot)
-        await model.rootsChanged()
-        #expect(model.items.isEmpty)
+    @Test func noFolderHasToBeChosen() async {
+        let model = WorkModel(source: SampleWork.source(), preferences: Preferences(store: UserDefaults(suiteName: "test-\(UUID().uuidString)")!))
+        await model.refresh(everything: true)
+        #expect(model.preferences.roots.isEmpty)
+        #expect(!model.items.isEmpty)
     }
-}
 
-@Suite struct LinkTests {
     @Test func branchNamesAreEscapedInAddresses() {
         let branch = BranchState(name: "fix/ação #2", head: "a", lastCommit: .now)
         let item = WorkItem(repository: Repository(commonDirectory: "/x", name: "x"), github: GitHubSlug(owner: "acme", name: "shop"), branch: branch)

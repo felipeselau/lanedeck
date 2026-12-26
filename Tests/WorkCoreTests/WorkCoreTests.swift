@@ -216,3 +216,26 @@ private func server(_ directory: String, port: Int = 3000) -> LocalServer {
         #expect(WorkList.items([state([gone])], remote: [:], servers: []).count == 1)
     }
 }
+
+@Suite struct ServerListTests {
+    private func server(_ pid: Int32, _ name: String, _ ports: [Int], _ folder: String) -> LocalServer {
+        LocalServer(
+            identity: ProcessIdentity(pid: pid, startSeconds: 1, startMicroseconds: 0, command: name), name: name, ports: ports,
+            workingDirectory: folder, usage: ServerUsage(cpu: nil, memory: 0)
+        )
+    }
+
+    @Test func thePortToOpenComesBeforeTemporaryAndInspectorPorts() {
+        #expect(ServerList.ordered([9229, 25006, 57929]) == [25006, 57929, 9229])
+    }
+
+    @Test func helpersOfAShownServerAreLeftOut() {
+        let all = [server(1, "wrangler", [4330, 9230], "/a"), server(2, "wrangler", [62325], "/a"), server(3, "node", [62400], "/a")]
+        #expect(ServerList.withoutHelpers(all).map(\.identity.pid) == [1, 3])
+    }
+
+    @Test func aServerThatOnlyHasATemporaryPortStays() {
+        let all = [server(1, "wrangler", [4330], "/a"), server(2, "wrangler", [62325], "/b")]
+        #expect(ServerList.withoutHelpers(all).count == 2)
+    }
+}

@@ -4,7 +4,8 @@ import WorkSystem
 
 protocol WorkSource: Sendable {
     var hasGit: Bool { get }
-    func repositories(in roots: [URL]) async -> [Repository]
+    func repositories(in search: RepositorySearch) async -> [Repository]
+    func repository(containing path: String, in search: RepositorySearch) async -> Repository?
     func state(of repository: Repository) async throws -> RepositoryState
     func access() async -> GitHubReader.Access
     func branches(_ names: [String], in repository: GitHubSlug) async throws -> [String: RemoteBranch]
@@ -25,7 +26,11 @@ struct MacSource: WorkSource {
 
     var hasGit: Bool { git != nil }
 
-    func repositories(in roots: [URL]) async -> [Repository] { await git?.repositories(in: roots) ?? [] }
+    func repositories(in search: RepositorySearch) async -> [Repository] { await git?.repositories(in: search) ?? [] }
+
+    func repository(containing path: String, in search: RepositorySearch) async -> Repository? {
+        await git?.repository(containing: path, in: search)
+    }
 
     func state(of repository: Repository) async throws -> RepositoryState {
         guard let git else { throw CocoaError(.executableNotLoadable) }

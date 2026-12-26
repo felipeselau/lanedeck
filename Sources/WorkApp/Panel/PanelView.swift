@@ -5,6 +5,7 @@ struct PanelActions {
     var open: (Destination, WorkItem) -> Void = { _, _ in }
     var visit: (URL) -> Void = { _ in }
     var chooseFolder: () -> Void = {}
+    var includePersonalFolders: () -> Void = {}
     var settings: () -> Void = {}
     var quit: () -> Void = {}
 
@@ -33,20 +34,15 @@ struct PanelView: View {
     private var list: some View {
         PanelHeader(model: model, actions: actions)
         if let notice = model.notice { NoticeBar(notice: notice, model: model).padding([.horizontal, .bottom], 10) }
-        if !model.hasGit {
-            EmptyPage(symbol: "shippingbox", title: L("Git was not found"), detail: L("Install Apple's Command Line Tools or Homebrew's Git, then open {app} again."))
-        } else if model.preferences.roots.isEmpty {
-            EmptyPage(
-                symbol: "folder", title: L("Where is your code?"),
-                detail: L("Choose the folder that holds your repositories. {app} changes nothing in them without asking you."),
-                button: L("Choose Folder…"), action: actions.chooseFolder
-            )
-        } else if !model.hasLoaded, model.items.isEmpty {
-            LoadingRows()
-        } else if model.items.isEmpty, model.unattached.isEmpty {
-            EmptyPage(symbol: "checkmark.circle", title: L("Nothing in progress"), detail: L("Branches with recent work or a folder of their own appear here."))
+        if model.hasGit {
+            TabBar(model: model)
+            switch model.tab {
+            case .repositories: RepositoriesTab(model: model, actions: actions, now: now ?? .now)
+            case .agents: AgentsTab(model: model)
+            case .servers: ServersTab(model: model, actions: actions)
+            }
         } else {
-            WorkRows(model: model, actions: actions, now: now)
+            EmptyPage(symbol: "shippingbox", title: L("Git was not found"), detail: L("Install Apple's Command Line Tools or Homebrew's Git, then open {app} again."))
         }
         PanelFooter(model: model)
     }
@@ -58,9 +54,21 @@ private struct PanelHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            if model.attentionCount > 0 {
+                Button(action: model.revealAttention) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                        Text(L(model.attentionCount, one: "1 item needs you", many: "%d items need you")).font(.headline)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("Show what needs you"))
+            } else {
+                Text(model.hasLoaded ? L("Nothing needs you now") : AppIdentity.name).font(.headline).accessibilityAddTraits(.isHeader)
+            }
             Spacer()
-            if model.isRefreshing, model.hasLoaded || !model.items.isEmpty { ProgressView().controlSize(.mini).accessibilityLabel(L("Refreshing")) }
+            if model.isRefreshing { ProgressView().controlSize(.mini).accessibilityLabel(L("Refreshing")) }
             Menu {
                 Button(L("Refresh")) { Task { await model.refresh(everything: true) } }.keyboardShortcut("r")
                 Button(L("Settings…"), action: actions.settings).keyboardShortcut(",")
@@ -78,95 +86,46 @@ private struct PanelHeader: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
+        .padding(.bottom, 10)
+    }
+}
+
+private struct TabBar: View {
+    @Bindable var model: WorkModel
+
+    var body: some View {
+        Picker(L("View"), selection: $model.tab) {
+            ForEach(WorkModel.Tab.allCases, id: \.self) { Text(verbatim: "\(title($0)) \(count($0))").tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.large)
+        .padding(.horizontal, 14)
         .padding(.bottom, 8)
-    }
-
-    private var title: String {
-        guard !model.items.isEmpty else { return AppIdentity.name }
-        let count = model.attentionCount
-        return count == 0 ? L("Nothing needs you now") : L(count, one: "1 branch needs you", many: "%d branches need you")
-    }
-}
-
-private struct WorkRows: View {
-    let model: WorkModel
-    let actions: PanelActions
-    let now: Date?
-    @FocusState private var focus: WorkItem.ID?
-    @State private var height: CGFloat = 200
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(WorkSection.allCases, id: \.self) { section in
-                    let items = model.items.filter { $0.section == section }
-                    if !items.isEmpty {
-                        Text(StepText.section(section))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .padding(.top, section == items.first?.section && section == model.items.first?.section ? 2 : 12)
-                            .padding(.bottom, 4)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(items) { item in
-                            WorkRow(item: item, model: model, actions: actions, now: now ?? .now, focus: $focus)
-                        }
-                    }
-                }
-                if !model.unattached.isEmpty { LooseAgents(agents: model.unattached) }
+        .background {
+            ForEach(WorkModel.Tab.allCases, id: \.self) { tab in
+                Button("") { model.tab = tab }.keyboardShortcut(KeyEquivalent(Character(String(tab.rawValue + 1))))
             }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 8)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(height, 480))
-        .onKeyPress(.downArrow) { move(1) }
-        .onKeyPress(.upArrow) { move(-1) }
-    }
-
-    private func move(_ step: Int) -> KeyPress.Result {
-        let ids = model.items.map(\.id)
-        guard !ids.isEmpty else { return .ignored }
-        let index = focus.flatMap(ids.firstIndex(of:)).map { $0 + step } ?? (step > 0 ? 0 : ids.count - 1)
-        focus = ids[min(max(index, 0), ids.count - 1)]
-        return .handled
-    }
-}
-
-private struct LooseAgents: View {
-    let agents: [AgentPresence]
-
-    var body: some View {
-        Text(L("Not Tied to a Branch"))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 10)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-            .accessibilityAddTraits(.isHeader)
-        ForEach(Array(agents.enumerated()), id: \.offset) { _, agent in
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: isWaiting(agent) ? StepText.symbol(.answerAgent(agent.kind, .other)) : "sparkles")
-                    .foregroundStyle(isWaiting(agent) ? .orange : .secondary)
-                    .frame(width: 18)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(StepText.presence(agent))
-                    HStack(spacing: 0) {
-                        Text((agent.workingDirectory as NSString).abbreviatingWithTildeInPath).truncationMode(.middle)
-                        if let dollars = agent.usage?.estimatedDollars { Text("  ·  " + StepText.dollars(dollars)).layoutPriority(1) }
-                    }
-                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .accessibilityElement(children: .combine)
+            .opacity(0)
+            .accessibilityHidden(true)
         }
     }
 
-    private func isWaiting(_ agent: AgentPresence) -> Bool { if case .waiting = agent.activity { true } else { false } }
+    private func title(_ tab: WorkModel.Tab) -> String {
+        switch tab {
+        case .repositories: L("Repositories")
+        case .agents: L("Agents")
+        case .servers: L("Servers")
+        }
+    }
+
+    private func count(_ tab: WorkModel.Tab) -> Int {
+        switch tab {
+        case .repositories: model.groups.count
+        case .agents: model.agentRows.count
+        case .servers: model.serverRows.count
+        }
+    }
 }
 
 private struct PanelFooter: View {
@@ -186,7 +145,7 @@ private struct PanelFooter: View {
     }
 
     private var text: String? {
-        guard model.hasLoaded, !model.preferences.roots.isEmpty else { return nil }
+        guard model.hasLoaded, model.tab == .repositories, !model.groups.isEmpty else { return nil }
         if !model.unreadable.isEmpty {
             return L("Could not read: %@", ListFormatter.localizedString(byJoining: model.unreadable.map(\.name)))
         }
@@ -212,6 +171,8 @@ struct EmptyPage: View {
     let detail: String
     var button: String?
     var action: () -> Void = {}
+    var alternative: String?
+    var alternativeAction: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 8) {
@@ -221,6 +182,7 @@ struct EmptyPage: View {
             if let button {
                 Button(button, action: action).buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)
             }
+            if let alternative { Button(alternative, action: alternativeAction).buttonStyle(.link) }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 36)
@@ -229,7 +191,7 @@ struct EmptyPage: View {
     }
 }
 
-private struct LoadingRows: View {
+struct LoadingRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(0..<3, id: \.self) { index in

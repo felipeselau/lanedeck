@@ -1,6 +1,9 @@
 # Glossary
 
-- **Root**: a folder the person chose. Repositories are looked for inside it.
+- **Root**: an extra folder the person chose. The home folder is always searched.
+- **Personal folders**: Desktop, Documents, Downloads and iCloud Drive. macOS asks before an app reads them, so they are searched only after the person includes them.
+- **Repository group**: one repository in the first tab, with its lanes in progress and its quiet worktrees.
+- **Loose agent or server**: one whose folder belongs to no known branch.
 - **Repository**: one Git object store, however many worktrees it has.
 - **Main worktree**: the folder that holds the repository itself. It can never be closed.
 - **Linked worktree**: a folder made by `git worktree add`.

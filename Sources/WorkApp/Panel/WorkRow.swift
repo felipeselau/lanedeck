@@ -8,6 +8,7 @@ struct WorkRow: View {
     let now: Date
     var focus: FocusState<WorkItem.ID?>.Binding
     @State private var isHovered = false
+    private var shown: [LocalServer] { ServerList.withoutHelpers(item.servers) }
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private var isExpanded: Bool { model.expanded == item.id }
@@ -23,7 +24,7 @@ struct WorkRow: View {
                     .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, toggle)
-                if let server = item.servers.first, let port = server.ports.first { PortButton(server: server, port: port, visit: actions.visit) }
+                if let server = shown.first, let port = server.ports.first { PortButton(server: server, port: port, visit: actions.visit) }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
@@ -49,8 +50,7 @@ struct WorkRow: View {
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(StepText.title(item)).fontWeight(.semibold).truncationMode(.middle).layoutPriority(1)
-                    Text(item.repository.name).foregroundStyle(.secondary).truncationMode(.tail)
+                    Text(StepText.title(item)).fontWeight(.semibold).truncationMode(.middle)
                 }
                 .lineLimit(1)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -77,7 +77,7 @@ struct WorkRow: View {
 
     private var spoken: String {
         ([StepText.title(item), item.repository.name, StepText.sentence(item)] + StepText.facts(item)
-            + item.servers.flatMap { server in server.ports.map { L("%@ on port %@", server.name, String($0)) } }).joined(separator: ", ")
+            + shown.flatMap { server in server.ports.map { L("%@ on port %@", server.name, String($0)) } }).joined(separator: ", ")
     }
 
     private func toggle() {
@@ -85,7 +85,7 @@ struct WorkRow: View {
     }
 }
 
-private struct PortButton: View {
+struct PortButton: View {
     let server: LocalServer
     let port: Int
     let visit: (URL) -> Void
@@ -123,7 +123,7 @@ private struct WorkDetail: View {
                 ForEach(Array(item.agents.enumerated()), id: \.offset) { Label(StepText.presence($0.element), systemImage: "sparkles") }
             }
             ForEach(Array(item.agents.filter { $0.session != nil }.enumerated()), id: \.offset) { UsageLine(agent: $0.element) }
-            ForEach(item.servers) { ServerLine(server: $0, model: model, visit: actions.visit) }
+            ForEach(ServerList.withoutHelpers(item.servers)) { ServerLine(server: $0, model: model, visit: actions.visit) }
             HStack(spacing: 6) {
                 if item.branch.worktree != nil {
                     Button(L("Editor")) { actions.open(.editor, item) }.help(L("Open this folder in the editor"))
@@ -163,7 +163,7 @@ private struct UsageLine: View {
             }
         }
         .monospacedDigit()
-        .help(L("An estimate from the usage saved on this Mac, at API list prices. It leaves out some of Claude Code's internal calls. It is not a bill: with a subscription you are not charged this amount."))
+        .help(StepText.estimateNote)
         .accessibilityElement(children: .combine)
     }
 
@@ -191,14 +191,22 @@ private struct ServerLine: View {
                     }
                 }
                 .lineLimit(1)
-                Text(asks ? L("Stop this server?") : StepText.usage(server.usage))
+                Text(model.stopRequest == server.identity ? L("Stop this server?") : StepText.usage(server.usage))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            controls.controlSize(.small)
+            StopControl(server: server, model: model)
         }
     }
+
+}
+
+struct StopControl: View {
+    let server: LocalServer
+    let model: WorkModel
+
+    var body: some View { controls.controlSize(.small) }
 
     private var asks: Bool { model.stopRequest == server.identity }
 

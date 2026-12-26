@@ -11,6 +11,9 @@ struct SettingsView: View {
         @Bindable var preferences = model.preferences
         Form {
             Section {
+                Toggle(L("Look in Desktop, Documents, Downloads and iCloud Drive"), isOn: Binding { preferences.includesPersonalFolders } set: { isOn in
+                    Task { await model.includePersonalFolders(isOn) }
+                })
                 ForEach(preferences.roots, id: \.self) { root in
                     HStack {
                         Label((root.path as NSString).abbreviatingWithTildeInPath, systemImage: "folder").lineLimit(1).truncationMode(.middle)
@@ -24,10 +27,22 @@ struct SettingsView: View {
                 }
                 Button(L("Add Folder…"), action: addFolder)
             } header: {
-                Text(L("Code Folders"))
+                Text(L("Repositories"))
             } footer: {
-                Text(L("Repositories and worktrees are looked for inside these folders. Removing one from the list deletes nothing."))
+                Text(L("Your home folder is always searched. macOS asks for permission for the folders above. Removing a folder from the list deletes nothing."))
                     .foregroundStyle(.secondary)
+            }
+            if !preferences.hidden.isEmpty {
+                Section(L("Hidden Repositories")) {
+                    ForEach(preferences.hidden, id: \.self) { store in
+                        LabeledContent((folder(store) as NSString).abbreviatingWithTildeInPath) {
+                            Button(L("Show")) {
+                                preferences.unhide(store)
+                                Task { await model.refresh(everything: true) }
+                            }
+                        }
+                    }
+                }
             }
             Section(L("Open In")) {
                 AppPicker(title: L("Editor"), identifiers: OpenIn.editors, choice: $preferences.editor)
@@ -48,6 +63,8 @@ struct SettingsView: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .onAppear { login.refresh() }
     }
+
+    private func folder(_ store: String) -> String { store.hasSuffix("/.git") ? String(store.dropLast(5)) : store }
 
     private var gitHub: String {
         switch model.access {

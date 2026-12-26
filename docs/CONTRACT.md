@@ -9,6 +9,8 @@ The types in `Sources/WorkCore/{Model,CloseReview}.swift` are fixed. All paths a
 public struct GitReader: Sendable {
     public init?(git: URL? = nil)              // nil when no usable Git is installed; never triggers the "install developer tools" dialog
     public func repositories(in roots: [URL]) async -> [Repository]
+    public func repositories(in search: RepositorySearch) async -> [Repository]
+    public func repository(containing path: String, in search: RepositorySearch) async -> Repository?
     public func state(of repository: Repository) async throws -> RepositoryState
     public func reviewClose(of item: WorkItem) async -> CloseReview      // always fresh, read only
 }

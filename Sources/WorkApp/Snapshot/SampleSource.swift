@@ -29,11 +29,17 @@ final class SampleSource: WorkSource, @unchecked Sendable {
         self.reviews = reviews
     }
 
-    func repositories(in roots: [URL]) async -> [Repository] { states.map(\.repository) }
+    var elsewhere: [RepositoryState] = []
+
+    func repositories(in search: RepositorySearch) async -> [Repository] { states.map(\.repository) }
+
+    func repository(containing path: String, in search: RepositorySearch) async -> Repository? {
+        elsewhere.first { state in state.branches.contains { $0.worktree.map { WorkList.contains(path, in: $0.path) } ?? false } }?.repository
+    }
 
     func state(of repository: Repository) async throws -> RepositoryState {
         await beforeState?(repository)
-        guard let found = states.first(where: { $0.repository == repository }) else { throw CocoaError(.fileNoSuchFile) }
+        guard let found = (states + elsewhere).first(where: { $0.repository == repository }) else { throw CocoaError(.fileNoSuchFile) }
         return found
     }
 
