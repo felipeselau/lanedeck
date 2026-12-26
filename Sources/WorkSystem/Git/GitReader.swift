@@ -48,7 +48,8 @@ public struct GitReader: Sendable {
                 isDefault: branch.name == snapshot.defaultBranch, hasRemoteBranch: snapshot.hasRemoteBranch(branch),
                 unpushed: unpushed[branch.fullName] ?? 0,
                 behind: snapshot.remoteBranches[branch.upstream] == nil ? 0 : branch.behind,
-                integration: integrations[branch.fullName] ?? .open, worktree: folder
+                integration: integrations[branch.fullName] ?? .open, worktree: folder,
+                lastMove: GitMoves.last(in: repository.commonDirectory + "/logs/" + branch.fullName)
             )
         }
 
@@ -107,7 +108,8 @@ public struct GitReader: Sendable {
                 path: entry.path, isMain: entry.isMain, isLocked: entry.isLocked, changed: status.changed.count,
                 untracked: status.untracked.count, conflicted: status.conflicted.count,
                 operation: try operation(at: entry.path),
-                lastEdit: touched.compactMap { DiskPath.modified(entry.path + "/" + $0) }.max()
+                lastEdit: touched.compactMap { DiskPath.modified(entry.path + "/" + $0) }.max(),
+                lastMove: GitFolder.directory(of: entry.path).flatMap { GitMoves.last(in: $0 + "/logs/HEAD") }
             )
         } catch {
             if isPresent(entry, in: repository) { throw error }

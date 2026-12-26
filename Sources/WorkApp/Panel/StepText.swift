@@ -46,6 +46,29 @@ enum StepText {
         return facts
     }
 
+    static func short(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
+
+    static func period(_ period: ActivityPeriod) -> String {
+        period == .today ? L("Today") : period.days.map { L("Last %d Days", $0) } ?? L("Always")
+    }
+
+    static func others(_ groups: [RepositoryGroup]) -> String {
+        let unsaved = groups.count(where: \.isUnsaved)
+        if unsaved == 0 { return L("%d more", groups.count) }
+        return L("%d more, %d not saved", groups.count, unsaved)
+    }
+
+    static func server(_ server: LocalServer, in item: WorkItem?, showing choices: Preferences) -> (title: String, line: String?) {
+        let port = server.ports.first.map(String.init)
+        let service = choices.showsServerService || port == nil ? server.name : nil
+        let last = port.map { L("port %@", $0) }
+        if choices.showsServerRepository, let item {
+            return (item.repository.name, [title(item), service, last].compactMap { $0 }.joined(separator: "  ·  "))
+        }
+        if let service { return (service, last) }
+        return (L("Port %@", port ?? ""), nil)
+    }
+
     static func cost(_ dollars: Double) -> String {
         L("estimated cost US$ %@", dollars.formatted(.number.precision(.fractionLength(2)).locale(L10n.locale)))
     }

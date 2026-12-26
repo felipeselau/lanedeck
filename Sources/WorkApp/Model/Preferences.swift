@@ -10,6 +10,13 @@ final class Preferences {
     private(set) var hidden: [String]
     var includesPersonalFolders: Bool { didSet { store.set(includesPersonalFolders, forKey: "includesPersonalFolders") } }
     var offersPersonalFolders: Bool { didSet { store.set(offersPersonalFolders, forKey: "offersPersonalFolders") } }
+    var period: ActivityPeriod { didSet { store.set(period.rawValue, forKey: "period") } }
+    var showsRepositoryPath: Bool { didSet { store.set(showsRepositoryPath, forKey: "showsRepositoryPath") } }
+    var showsServerPath: Bool { didSet { store.set(showsServerPath, forKey: "showsServerPath") } }
+    var showsServerService: Bool { didSet { store.set(showsServerService, forKey: "showsServerService") } }
+    var showsServerRepository: Bool { didSet { store.set(showsServerRepository, forKey: "showsServerRepository") } }
+    var showsAgentCost: Bool { didSet { store.set(showsAgentCost, forKey: "showsAgentCost") } }
+    var showsAgentTokens: Bool { didSet { store.set(showsAgentTokens, forKey: "showsAgentTokens") } }
     var editor: String? { didSet { store.set(editor, forKey: "editor") } }
     var terminal: String? { didSet { store.set(terminal, forKey: "terminal") } }
     @ObservationIgnored private let store: UserDefaults
@@ -20,6 +27,14 @@ final class Preferences {
         hidden = store.stringArray(forKey: "hidden") ?? []
         includesPersonalFolders = store.bool(forKey: "includesPersonalFolders")
         offersPersonalFolders = store.object(forKey: "offersPersonalFolders") as? Bool ?? true
+        func flag(_ key: String, _ usual: Bool) -> Bool { store.object(forKey: key) as? Bool ?? usual }
+        period = store.string(forKey: "period").flatMap(ActivityPeriod.init) ?? .sevenDays
+        showsRepositoryPath = flag("showsRepositoryPath", false)
+        showsServerPath = flag("showsServerPath", false)
+        showsServerService = flag("showsServerService", true)
+        showsServerRepository = flag("showsServerRepository", true)
+        showsAgentCost = flag("showsAgentCost", true)
+        showsAgentTokens = flag("showsAgentTokens", false)
         editor = store.string(forKey: "editor")
         terminal = store.string(forKey: "terminal")
     }

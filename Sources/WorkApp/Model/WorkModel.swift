@@ -40,6 +40,8 @@ final class WorkModel {
     let preferences: Preferences
     private(set) var items: [WorkItem] = []
     private(set) var groups: [RepositoryGroup] = []
+    private(set) var fitting: Set<Repository.ID> = []
+    private(set) var showsOthers = false
     private(set) var agentRows: [Linked<AgentPresence>] = []
     private(set) var serverRows: [Linked<LocalServer>] = []
     private(set) var revealed: AnyHashable?
@@ -62,6 +64,20 @@ final class WorkModel {
     var notice: Notice?
 
     var hasGit: Bool { source.hasGit }
+    var shown: [RepositoryGroup] { groups.filter { fitting.contains($0.id) } }
+    var others: [RepositoryGroup] {
+        let rest = groups.filter { !fitting.contains($0.id) }
+        return rest.filter(\.isUnsaved) + rest.filter { !$0.isUnsaved }
+    }
+    var period: ActivityPeriod {
+        get { preferences.period }
+        set {
+            preferences.period = newValue
+            showsOthers = false
+            fit(keeping: [])
+        }
+    }
+    var areAllHidden: Bool { groups.isEmpty && preferences.known.contains(where: preferences.hidden.contains) }
     var attention: [WorkItem] { items.filter { $0.section == .attention } }
     var looseWaiting: [AgentPresence] { unattached.filter(\.isWaiting) }
     var unattached: [AgentPresence] { agentRows.filter { $0.item == nil }.map(\.value) }
@@ -69,6 +85,8 @@ final class WorkModel {
 
     @ObservationIgnored private let source: WorkSource
     @ObservationIgnored private let clock: () -> Date
+    @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private var isPanelOpen = false
     @ObservationIgnored private var repositories: [Repository] = []
     @ObservationIgnored private var states: [String: RepositoryState] = [:]
     @ObservationIgnored private var remote: [GitHubSlug: [String: RemoteBranch]] = [:]
@@ -83,8 +101,11 @@ final class WorkModel {
     @ObservationIgnored private var visited: Set<String> = []
     @ObservationIgnored private var remoteAt = Date.distantPast
 
-    init(source: WorkSource, preferences: Preferences, clock: @escaping () -> Date = { .now }) {
+    init(
+        source: WorkSource, preferences: Preferences, clock: @escaping () -> Date = { .now }, calendar: Calendar = .autoupdatingCurrent
+    ) {
         self.clock = clock
+        self.calendar = calendar
         self.source = source
         self.preferences = preferences
     }
@@ -284,13 +305,25 @@ final class WorkModel {
     }
 
     private func rebuild() {
-        let ordered = repositories.compactMap { states[$0.id] }
+        let hidden = Set(preferences.known).intersection(preferences.hidden)
+        let names = RepositoryNames.distinct(repositories + hidden.map(Repository.init(at:)))
+        func named(_ repository: Repository) -> Repository {
+            Repository(commonDirectory: repository.commonDirectory, name: names[repository.id] ?? repository.name)
+        }
+        let ordered = repositories.compactMap { repository in
+            states[repository.id].map { state in
+                var state = state
+                state.repository = named(repository)
+                return state
+            }
+        }
         var board = WorkList.groups(ordered, remote: remote, servers: reading.servers, agents: agents, now: clock())
         let fresh = WorkList.items(ordered, remote: remote, servers: reading.servers, agents: agents)
         if fresh != items { items = fresh }
         let byFolder = Dictionary(board.flatMap(\.items).compactMap { item in item.branch.worktree.map { ($0.path, item) } }) { $1 }
-        board += unreadable.map { RepositoryGroup(repository: $0, isReadable: false) }
+        board += unreadable.map { RepositoryGroup(repository: named($0), isReadable: false) }
         if board != groups { groups = board }
+        fit(keeping: isPanelOpen ? fitting : [])
         func linked<Value>(_ value: Value, at directory: String) -> Linked<Value> {
             Linked(value: value, item: owner(of: directory).flatMap { byFolder[$0] })
         }
@@ -303,7 +336,18 @@ final class WorkModel {
         if let stopRequest, !reading.servers.contains(where: { $0.identity == stopRequest }) { self.stopRequest = nil }
     }
 
-    func isOpen(_ group: RepositoryGroup) -> Bool { openChoices[group.id] ?? !group.current.isEmpty }
+    private func fit(keeping kept: Set<Repository.ID>) {
+        let now = clock()
+        let fresh = kept.union(groups.filter { $0.fits(preferences.period, now: now, calendar: calendar) }.map(\.id))
+        if fresh != fitting { fitting = fresh }
+    }
+
+    func isOpen(_ group: RepositoryGroup) -> Bool { openChoices[group.id] ?? (!group.current.isEmpty && fitting.contains(group.id)) }
+
+    func toggleOthers() {
+        showsOthers.toggle()
+        if showsOthers { revealed = others.first.map { AnyHashable($0.id) } }
+    }
 
     func toggle(_ group: RepositoryGroup) { openChoices[group.id] = !isOpen(group) }
 
@@ -330,6 +374,7 @@ final class WorkModel {
             if !isOpen(group) { toggle(group) }
             if group.inactive.contains(where: { $0.id == item.id }), !showsInactive(group) { toggleInactive(group) }
         }
+        if !fitting.contains(item.repository.id) { showsOthers = true }
         tab = .repositories
         expanded = item.id
         revealed = item.id
@@ -361,7 +406,15 @@ final class WorkModel {
         await rootsChanged()
     }
 
+    func panelOpened() {
+        fit(keeping: [])
+        isPanelOpen = true
+    }
+
     func panelClosed() {
+        isPanelOpen = false
+        showsOthers = false
+        fit(keeping: [])
         stopRequest = nil
         if case .close(let request) = page, request.isWorking { return }
         page = .list

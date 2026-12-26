@@ -3,6 +3,11 @@ import WorkCore
 
 enum SampleWork {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
     static let shop = GitHubSlug(owner: "acme", name: "storefront")
     static let api = GitHubSlug(owner: "acme", name: "orders-api")
     static let closing = CloseReview(
@@ -91,6 +96,20 @@ enum SampleWork {
             ),
         ]
         return source
+    }
+
+    static var older: [RepositoryState] {
+        [("aurora", "api", 0), ("borealis", "api", 2), ("aurora", "landing", 0), ("aurora", "mobile-app", 1)].map { place, name, changed in
+            let folder = "/Users/you/code/\(place)/\(name)"
+            return RepositoryState(
+                repository: Repository(commonDirectory: folder + "/.git", name: name), defaultBranch: "main", hasRemote: true, github: nil,
+                branches: [branch("main", "o1", "Update the dependencies", hours: 700, folder) {
+                    $0.isDefault = true
+                    $0.worktree?.isMain = true
+                    $0.worktree?.changed = changed
+                }]
+            )
+        }
     }
 
     private static func branch(

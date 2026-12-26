@@ -29,6 +29,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
 
     func show() {
         guard let button = item.button, !popover.isShown else { return }
+        model.panelOpened()
         let hosting = NSHostingController(rootView: PanelView(model: model, actions: actions))
         hosting.sizingOptions = .preferredContentSize
         popover.contentViewController = hosting

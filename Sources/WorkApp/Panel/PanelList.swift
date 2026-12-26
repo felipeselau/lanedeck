@@ -34,7 +34,8 @@ struct GroupTitle: View {
 struct PanelRow<Trailing: View, Detail: View>: View {
     let title: String
     var context: String?
-    let line: String
+    var line: String?
+    var extra: String?
     var note: String?
     var noteHelp = ""
     let isExpanded: Bool
@@ -53,7 +54,7 @@ struct PanelRow<Trailing: View, Detail: View>: View {
                     .buttonStyle(.plain)
                     .focusable(false)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel([title, context, line, note].compactMap { $0 }.joined(separator: ", "))
+                    .accessibilityLabel([title, context, line, note, extra].compactMap { $0 }.joined(separator: ", "))
                     .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, toggle)
@@ -83,12 +84,17 @@ struct PanelRow<Trailing: View, Detail: View>: View {
                 Text(title).fontWeight(.medium).truncationMode(.middle).layoutPriority(1)
                 if let context { Text(context).foregroundStyle(.secondary).truncationMode(.middle) }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(line).truncationMode(.tail)
-                if let note {
-                    Spacer(minLength: 0)
-                    Text(note).monospacedDigit().layoutPriority(1).help(noteHelp)
+            Group {
+                if line != nil || note != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if let line { Text(line).truncationMode(.tail) }
+                        if let note {
+                            Spacer(minLength: 0)
+                            Text(note).monospacedDigit().layoutPriority(1).help(noteHelp)
+                        }
+                    }
                 }
+                if let extra { Text(extra).monospacedDigit().truncationMode(.middle) }
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)

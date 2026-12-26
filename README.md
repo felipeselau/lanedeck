@@ -10,7 +10,7 @@ Uma raia na barra de menus para cada branch em andamento: agente, worktree, serv
 <img src="docs/images/servidores.png" width="270" alt="Aba Servidores, com porta, CPU e memória">
 </p>
 
-- **Repositórios:** encontrados sozinhos na pasta pessoal. O que precisa de você fica num bloco no topo, e cada branch mostra um só estado.
+- **Repositórios:** encontrados sozinhos na pasta pessoal. O que precisa de você fica num bloco no topo, e cada branch mostra um só estado. Você escolhe o período e o que aparece em cada linha.
 - **Agentes:** sessões abertas do Claude Code, Codex, Cursor, OpenCode e Gemini, com tokens e custo estimado para o Claude Code.
 - **Servidores:** servidores locais abertos, os dos seus projetos separados dos outros, com porta, branch, CPU e memória.
 
@@ -60,7 +60,7 @@ One lane in the menu bar for each branch in progress: agent, worktree, local ser
 <img src="docs/images/servers.png" width="270" alt="Servers tab, with port, CPU and memory">
 </p>
 
-- **Repositories:** found in your home folder without setup. What needs you is in a block on top, and each branch shows a single state.
+- **Repositories:** found in your home folder without setup. What needs you is in a block on top, and each branch shows a single state. You choose the period and what each row shows.
 - **Agents:** open sessions of Claude Code, Codex, Cursor, OpenCode and Gemini, with tokens and an estimated cost for Claude Code.
 - **Servers:** open local servers, those from your projects apart from the others, with port, branch, CPU and memory.
 

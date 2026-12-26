@@ -41,8 +41,11 @@ private struct ServerRow: View {
     private var server: LocalServer { row.value }
 
     var body: some View {
+        let label = StepText.server(server, in: row.item, showing: model.preferences)
         PanelRow(
-            title: row.item?.repository.name ?? server.name, line: line, isExpanded: model.expandedServer == server.identity,
+            title: label.title, line: label.line,
+            extra: model.preferences.showsServerPath ? StepText.short(server.workingDirectory) : nil,
+            isExpanded: model.expandedServer == server.identity,
             focus: focus, id: server.identity, toggle: { model.toggle(server) }
         ) {
             if row.item != nil, let port = server.ports.first {
@@ -52,18 +55,10 @@ private struct ServerRow: View {
                     .accessibilityLabel(L("Open %@ in the browser", "localhost:\(port)"))
             }
         } detail: {
+            Text(([row.item?.repository.name, row.item.map(StepText.title), server.name].compactMap { $0 }).joined(separator: "  ·  "))
             ServerDetail(server: server, model: model, visit: actions.visit)
             PathText(path: server.workingDirectory)
             if let item = row.item { Button(L("Show Branch")) { model.reveal(item) }.controlSize(.small) }
         }
     }
-
-    private var line: String {
-        let port = server.ports.first.map { L("port %@", String($0)) }
-        return (row.item.map { [StepText.title($0), server.name] } ?? []).appending(port).joined(separator: "  ·  ")
-    }
-}
-
-private extension [String] {
-    func appending(_ part: String?) -> [String] { part.map { self + [$0] } ?? self }
 }

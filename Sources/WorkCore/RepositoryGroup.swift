@@ -7,10 +7,11 @@ public struct RepositoryGroup: Equatable, Sendable, Identifiable {
     public var quiet: [WorkItem]
     public var inactive: [WorkItem]
     public var isReadable: Bool
+    public var lastActivity: Date
 
     public init(
         repository: Repository, attention: [WorkItem] = [], current: [WorkItem] = [], quiet: [WorkItem] = [],
-        inactive: [WorkItem] = [], isReadable: Bool = true
+        inactive: [WorkItem] = [], isReadable: Bool = true, lastActivity: Date = .distantPast
     ) {
         self.repository = repository
         self.attention = attention
@@ -18,13 +19,12 @@ public struct RepositoryGroup: Equatable, Sendable, Identifiable {
         self.quiet = quiet
         self.inactive = inactive
         self.isReadable = isReadable
+        self.lastActivity = lastActivity
     }
 
     public var id: String { repository.id }
     public var items: [WorkItem] { attention + current + quiet + inactive }
     public var hasRows: Bool { !(current.isEmpty && quiet.isEmpty && inactive.isEmpty) }
-
-    private var lastActivity: Date { items.map(\.lastActivity).max() ?? .distantPast }
 
     public static func precedes(_ left: Self, _ right: Self) -> Bool {
         if left.current.isEmpty != right.current.isEmpty { return right.current.isEmpty }

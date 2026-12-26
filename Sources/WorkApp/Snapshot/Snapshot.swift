@@ -35,12 +35,57 @@ enum Snapshot {
             await model.refresh(everything: true)
             model.groups.prefix(2).forEach(model.toggle)
         },
+        Scene(name: "period-hidden") { model, source in
+            source.states += SampleWork.older
+            await model.refresh(everything: true)
+            model.preferences.offersPersonalFolders = false
+            model.period = .today
+            model.shown.forEach { if model.isOpen($0) { model.toggle($0) } }
+        },
+        Scene(name: "period-others") { model, source in
+            source.states += SampleWork.older
+            await model.refresh(everything: true)
+            model.preferences.offersPersonalFolders = false
+            model.shown.forEach { if model.isOpen($0) { model.toggle($0) } }
+            model.toggleOthers()
+        },
+        Scene(name: "all-hidden") { model, _ in for group in model.groups { await model.hide(group.repository) } },
+        Scene(name: "period-empty") { model, source in
+            source.states = source.states.suffix(1)
+            source.agents = []
+            source.servers = []
+            model.preferences.offersPersonalFolders = false
+            await model.refresh(everything: true)
+        },
+        Scene(name: "paths-repositories") { model, _ in model.preferences.showsRepositoryPath = true },
+        Scene(name: "paths-servers") { model, _ in
+            model.preferences.showsServerPath = true
+            model.tab = .servers
+        },
+        Scene(name: "tokens-agents") { model, _ in
+            model.preferences.showsAgentTokens = true
+            model.tab = .agents
+        },
+        Scene(name: "off-servers") { model, _ in
+            turnOff(model)
+            model.tab = .servers
+        },
+        Scene(name: "off-servers-open") { model, _ in
+            turnOff(model)
+            model.tab = .servers
+            model.expandedServer = model.serverRows.first?.value.identity
+        },
+        Scene(name: "off-agents") { model, _ in
+            turnOff(model)
+            model.tab = .agents
+        },
         Scene(name: "servers") { model, _ in model.tab = .servers },
         Scene(name: "agents-open") { model, _ in
             model.tab = .agents
             model.expandedAgent = model.agentRows.first?.value.rowID
         },
         Scene(name: "panel-inactive") { model, _ in
+            model.period = .always
             if let group = model.groups.first(where: { !$0.inactive.isEmpty }) { model.toggleInactive(group) }
         },
         Scene(name: "servers-open") { model, _ in
@@ -72,6 +117,12 @@ enum Snapshot {
         Scene(name: "settings", isSettings: true),
     ]
 
+    private static func turnOff(_ model: WorkModel) {
+        model.preferences.showsServerRepository = false
+        model.preferences.showsServerService = false
+        model.preferences.showsAgentCost = false
+    }
+
     static func export(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var isDone = false
@@ -96,13 +147,13 @@ enum Snapshot {
         defer { store.removePersistentDomain(forName: suite) }
         if scene.isSettings { store.set(["/Volumes/Work"], forKey: "roots") }
         let source = SampleWork.source()
-        let model = WorkModel(source: source, preferences: Preferences(store: store), clock: { SampleWork.now })
+        let model = WorkModel(source: source, preferences: Preferences(store: store), clock: { SampleWork.now }, calendar: SampleWork.calendar)
         if scene.loads { await model.refresh(everything: true) }
         await scene.prepare(model, source)
         let isDark = look == .darkAqua
         let content = Group {
             if scene.isSettings {
-                SettingsView(model: model, login: LoginItem(isRehearsal: true), addFolder: {})
+                SettingsView(model: model, login: LoginItem(isRehearsal: true), addFolder: {}, height: 940)
             } else {
                 PanelView(model: model, actions: PanelActions(), now: SampleWork.now)
                     .background(isDark ? Color(white: 0.16) : Color(white: 0.965))

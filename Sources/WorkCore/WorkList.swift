@@ -37,7 +37,8 @@ public enum WorkList {
                 repository: state.repository, attention: items.filter { $0.section == .attention },
                 current: items.filter { isInProgress($0) && $0.section != .attention && !$0.isInactive(at: now) },
                 quiet: items.filter { isQuiet($0) && !$0.isInactive(at: now) },
-                inactive: items.filter { (isInProgress($0) || isQuiet($0)) && $0.isInactive(at: now) }
+                inactive: items.filter { (isInProgress($0) || isQuiet($0)) && $0.isInactive(at: now) },
+                lastActivity: items.map(\.lastActivity).max() ?? .distantPast
             )
         }.sorted(by: RepositoryGroup.precedes)
     }

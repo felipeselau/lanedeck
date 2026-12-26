@@ -11,7 +11,7 @@ import WorkCore
         preferences.addRoots([URL(fileURLWithPath: "/Users/you/code")])
         let source = SampleWork.source()
         change(source)
-        let model = WorkModel(source: source, preferences: preferences, clock: { SampleWork.now })
+        let model = WorkModel(source: source, preferences: preferences, clock: { SampleWork.now }, calendar: SampleWork.calendar)
         await model.refresh(everything: true)
         return (model, source)
     }
@@ -171,6 +171,126 @@ import WorkCore
         #expect(source.log.isEmpty)
     }
 
+    @Test func repositoriesOutsideThePeriodAreFoldedWithTheUnsavedFirst() async {
+        let (model, _) = await make { $0.states += SampleWork.older }
+        #expect(model.period == .sevenDays)
+        #expect(model.shown.map(\.repository.name) == ["storefront", "orders-api"])
+        #expect(model.others.count == 5)
+        #expect(model.others.prefix(2).allSatisfy { $0.isUnsaved })
+        #expect(model.others.dropFirst(2).allSatisfy { !$0.isUnsaved })
+        #expect(StepText.others(model.others).contains("2"))
+        model.toggleOthers()
+        #expect(model.showsOthers)
+        #expect(model.revealed == model.others.first.map { AnyHashable($0.id) })
+        #expect(!model.isOpen(model.others[0]))
+        model.panelClosed()
+        #expect(!model.showsOthers)
+    }
+
+    @Test func thePeriodChangesNothingOutsideTheList() async {
+        let (model, _) = await make { $0.states += SampleWork.older }
+        func facts() -> [Int] { [model.attentionCount, model.items.count, model.agentRows.count, model.serverRows.count, model.groups.count] }
+        let before = facts()
+        for period in ActivityPeriod.allCases {
+            model.period = period
+            #expect(facts() == before)
+            #expect(model.shown.count + model.others.count == model.groups.count)
+        }
+        #expect(model.others.isEmpty)
+    }
+
+    @Test func aRepositoryOnlyLeavesTheListWhenThePanelClosesOrThePeriodChanges() async {
+        let preferences = Preferences(store: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        preferences.period = .today
+        let source = SampleWork.source()
+        source.agents = []
+        source.servers = []
+        source.states = [source.states[2]]
+        source.states[0].branches[0].lastMove = SampleWork.now
+        var now = SampleWork.now
+        let model = WorkModel(source: source, preferences: preferences, clock: { now }, calendar: SampleWork.calendar)
+        await model.refresh(everything: true)
+        model.panelOpened()
+        #expect(model.shown.count == 1)
+        now = SampleWork.now.addingTimeInterval(86400)
+        await model.refresh(everything: true)
+        #expect(model.shown.count == 1)
+        model.panelClosed()
+        #expect(model.shown.isEmpty)
+        model.panelOpened()
+        source.states[0].branches[0].lastMove = now
+        await model.refresh(everything: true)
+        #expect(model.shown.count == 1)
+        now = now.addingTimeInterval(86400)
+        model.period = .today
+        #expect(model.shown.isEmpty)
+    }
+
+    @Test func aHiddenRepositoryStillCountsForNamesThatRepeat() async throws {
+        let (model, _) = await make { $0.states += SampleWork.older }
+        #expect(model.groups.map(\.repository.name).contains("aurora/api"))
+        let other = try #require(model.groups.first { $0.repository.name == "borealis/api" })
+        await model.hide(other.repository)
+        #expect(model.groups.map(\.repository.name).contains("aurora/api"))
+        #expect(!model.areAllHidden)
+        for group in model.groups { await model.hide(group.repository) }
+        #expect(model.areAllHidden)
+    }
+
+    @Test func choicesOfWhatToShowAreKept() {
+        let store = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        func choices() -> [Bool] {
+            let kept = Preferences(store: store)
+            return [
+                kept.showsRepositoryPath, kept.showsServerPath, kept.showsServerService, kept.showsServerRepository, kept.showsAgentCost,
+                kept.showsAgentTokens,
+            ]
+        }
+        #expect(Preferences(store: store).period == .sevenDays)
+        #expect(choices() == [false, false, true, true, true, false])
+        let changed = Preferences(store: store)
+        changed.period = .today
+        changed.showsRepositoryPath = true
+        changed.showsServerPath = true
+        changed.showsServerService = false
+        changed.showsServerRepository = false
+        changed.showsAgentCost = false
+        changed.showsAgentTokens = true
+        #expect(Preferences(store: store).period == .today)
+        #expect(choices() == [true, true, false, false, false, true])
+        store.set("someday", forKey: "period")
+        #expect(Preferences(store: store).period == .sevenDays)
+    }
+
+    @Test(arguments: [
+        (true, true, true, "storefront", "search-filters  ·  next  ·  3000"),
+        (true, true, false, "storefront", "search-filters  ·  3000"),
+        (true, false, true, "next", "3000"),
+        (true, false, false, "3000", nil),
+        (false, true, true, "postgres", "5432"),
+        (false, true, false, "5432", nil),
+        (false, false, true, "postgres", "5432"),
+        (false, false, false, "5432", nil),
+    ] as [(Bool, Bool, Bool, String, String?)])
+    func aServerAlwaysHasAName(ofProject: Bool, repository: Bool, service: Bool, title: String, line: String?) async throws {
+        let (model, _) = await make()
+        model.preferences.showsServerRepository = repository
+        model.preferences.showsServerService = service
+        let row = try #require(model.serverRows.first { ($0.item != nil) == ofProject })
+        let label = StepText.server(row.value, in: row.item, showing: model.preferences)
+        #expect(label.title.replacingOccurrences(of: "Port ", with: "") == title)
+        #expect(label.line?.replacingOccurrences(of: "port ", with: "") == line)
+    }
+
+    @Test func aServerWithoutPortKeepsItsServiceAsName() async throws {
+        let (model, _) = await make()
+        model.preferences.showsServerRepository = false
+        model.preferences.showsServerService = false
+        var server = try #require(model.serverRows.first?.value)
+        server.ports = []
+        #expect(StepText.server(server, in: nil, showing: model.preferences).title == "next")
+    }
+
     @Test func aHiddenRepositoryStaysHiddenUntilShownAgain() async throws {
         let (model, _) = await make()
         let repository = try #require(model.groups.first?.repository)
@@ -199,7 +319,7 @@ import WorkCore
             guard repository.name == "orders-api" else { return }
             for await _ in gate {}
         }
-        let model = WorkModel(source: source, preferences: preferences, clock: { SampleWork.now })
+        let model = WorkModel(source: source, preferences: preferences, clock: { SampleWork.now }, calendar: SampleWork.calendar)
         let loading = Task { await model.refresh(everything: true) }
         for _ in 0..<500 where model.items.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!model.items.isEmpty)

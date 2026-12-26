@@ -89,5 +89,8 @@ public struct GitHubReader: Sendable {
 ```swift
 public enum WorkList { public static func items(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer], agents: [AgentPresence]) -> [WorkItem]
     public static func groups(_ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer], agents: [AgentPresence], now: Date) -> [RepositoryGroup] }
+public enum ActivityPeriod: String { case today, threeDays, sevenDays, thirtyDays, always }
+extension RepositoryGroup { var isUnsaved: Bool; func fits(_ period: ActivityPeriod, now: Date, calendar: Calendar) -> Bool }
+public enum RepositoryNames { public static func distinct(_ repositories: [Repository]) -> [Repository.ID: String] }
 extension WorkItem { public var nextStep: NextStep; public var section: WorkSection }
 ```

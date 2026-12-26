@@ -21,6 +21,8 @@ public struct Repository: Hashable, Sendable, Identifiable {
         self.commonDirectory = commonDirectory
         self.name = name
     }
+
+    public var folder: String { commonDirectory.hasSuffix("/.git") ? String(commonDirectory.dropLast(5)) : commonDirectory }
 }
 
 public struct WorktreeState: Equatable, Sendable {
@@ -34,10 +36,11 @@ public struct WorktreeState: Equatable, Sendable {
     public var conflicted: Int
     public var operation: Operation?
     public var lastEdit: Date?
+    public var lastMove: Date?
 
     public init(
         path: String, isMain: Bool, isLocked: Bool = false, changed: Int = 0, untracked: Int = 0, conflicted: Int = 0,
-        operation: Operation? = nil, lastEdit: Date? = nil
+        operation: Operation? = nil, lastEdit: Date? = nil, lastMove: Date? = nil
     ) {
         self.path = path
         self.isMain = isMain
@@ -47,6 +50,7 @@ public struct WorktreeState: Equatable, Sendable {
         self.conflicted = conflicted
         self.operation = operation
         self.lastEdit = lastEdit
+        self.lastMove = lastMove
     }
 
     public var uncommitted: Int { changed + untracked + conflicted }
@@ -62,6 +66,7 @@ public struct BranchState: Equatable, Sendable {
     public var name: String?
     public var head: String
     public var lastCommit: Date
+    public var lastMove: Date?
     public var lastSubject: String
     public var isDefault: Bool
     public var hasRemoteBranch: Bool
@@ -73,7 +78,7 @@ public struct BranchState: Equatable, Sendable {
     public init(
         name: String?, head: String, lastCommit: Date, lastSubject: String = "", isDefault: Bool = false,
         hasRemoteBranch: Bool = true, unpushed: Int = 0, behind: Int = 0, integration: Integration = .open,
-        worktree: WorktreeState? = nil
+        worktree: WorktreeState? = nil, lastMove: Date? = nil
     ) {
         self.name = name
         self.head = head
@@ -85,6 +90,7 @@ public struct BranchState: Equatable, Sendable {
         self.behind = behind
         self.integration = integration
         self.worktree = worktree
+        self.lastMove = lastMove
     }
 }
 

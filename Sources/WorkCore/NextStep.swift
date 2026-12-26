@@ -65,7 +65,12 @@ extension WorkItem {
         return known.count == agents.filter { $0.session != nil }.count ? SessionUsage.total(known) : nil
     }
 
-    public var lastActivity: Date { max(branch.lastCommit, branch.worktree?.lastEdit ?? .distantPast) }
+    public var lastActivity: Date {
+        let moved = [branch.lastMove, branch.worktree?.lastMove].compactMap { $0 }.max() ?? branch.lastCommit
+        return max(moved, branch.worktree?.lastEdit ?? .distantPast)
+    }
+
+    public var isUnsaved: Bool { (branch.worktree?.uncommitted ?? 0) > 0 || unpushed > 0 }
 
     public func isInactive(at now: Date) -> Bool {
         section != .attention && agents.isEmpty && servers.isEmpty && (branch.worktree?.uncommitted ?? 0) == 0

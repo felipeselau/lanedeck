@@ -49,8 +49,8 @@ private struct AgentRow: View {
 
     var body: some View {
         PanelRow(
-            title: row.item.map(StepText.title) ?? (agent.workingDirectory as NSString).lastPathComponent, line: line,
-            note: isExpanded ? nil : agent.usage?.estimatedDollars.map(StepText.cost), noteHelp: StepText.estimateNote,
+            title: row.item.map(StepText.title) ?? (agent.workingDirectory as NSString).lastPathComponent, line: line, extra: tokens,
+            note: isExpanded || !model.preferences.showsAgentCost ? nil : agent.usage?.estimatedDollars.map(StepText.cost), noteHelp: StepText.estimateNote,
             isExpanded: isExpanded, focus: focus, id: agent.rowID, toggle: { model.toggle(agent) }
         ) {
             EmptyView()
@@ -60,6 +60,11 @@ private struct AgentRow: View {
             if agent.session != nil { UsageLine(agent: agent) }
             if let item = row.item { Button(L("Show Branch")) { model.reveal(item) }.controlSize(.small) }
         }
+    }
+
+    private var tokens: String? {
+        guard model.preferences.showsAgentTokens, !isExpanded else { return nil }
+        return agent.usage.map { L("%@ tokens", StepText.tokens($0.tokens.withoutCacheReads + $0.tokens.cacheRead)) }
     }
 
     private var line: String {

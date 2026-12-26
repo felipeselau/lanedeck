@@ -4,6 +4,9 @@
 - **Personal folders**: Desktop, Documents, Downloads and iCloud Drive. macOS asks before an app reads them, so they are searched only after the person includes them.
 - **Repository group**: one repository in the first tab, with its lanes in progress, its quiet worktrees and its inactive branches.
 - **Needs you**: the block above the repositories. It holds every lane whose next step only the person can take, and loose agents that wait. A lane in it is not repeated below.
+- **Activity**: the latest of an edit not committed and the last entry in Git's own log of moves (`logs/HEAD` of each worktree, `logs/refs/heads` of the branch), leaving out pulls and fast-forwards. Without that log, the date of the last commit.
+- **Period**: how recent a repository must be to stay in the list, in local calendar days counting today. The others are folded at the end, with a count. A repository that needs the person, has an agent or a server, or cannot be read is never folded.
+- **Not saved**: has changes without a commit, or commits without a push.
 - **Inactive**: a branch with no commit or edit for more than two weeks. Never one that needs the person, has an agent or a server, or has changes that are not committed.
 - **Loose agent or server**: one whose folder belongs to no known branch.
 - **Repository**: one Git object store, however many worktrees it has.

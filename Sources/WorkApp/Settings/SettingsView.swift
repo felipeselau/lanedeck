@@ -1,15 +1,34 @@
 import SwiftUI
+import WorkCore
 import WorkSystem
 
 struct SettingsView: View {
-    static let size = CGSize(width: 480, height: 520)
+    static let size = CGSize(width: 480, height: 640)
     let model: WorkModel
     let login: LoginItem
     let addFolder: () -> Void
+    var height = Self.size.height
 
     var body: some View {
+        @Bindable var model = model
         @Bindable var preferences = model.preferences
         Form {
+            Section {
+                Picker(L("Repositories with activity"), selection: $model.period) {
+                    ForEach(ActivityPeriod.allCases, id: \.self) { Text(StepText.period($0)).tag($0) }
+                }
+                Toggle(L("Repository folder path"), isOn: $preferences.showsRepositoryPath)
+                Toggle(L("Server repository and branch"), isOn: $preferences.showsServerRepository)
+                Toggle(L("Server service, such as next or vite"), isOn: $preferences.showsServerService)
+                Toggle(L("Server folder path"), isOn: $preferences.showsServerPath)
+                Toggle(L("Estimated agent cost"), isOn: $preferences.showsAgentCost)
+                Toggle(L("Agent tokens"), isOn: $preferences.showsAgentTokens)
+            } header: {
+                Text(L("What to Show"))
+            } footer: {
+                Text(L("Repositories outside the period are folded at the end of the list, with a count of those with changes not committed or pushed. A repository that needs you, or has an open agent or server, is never folded. What you turn off stays in the details."))
+                    .foregroundStyle(.secondary)
+            }
             Section {
                 Toggle(L("Look in Desktop, Documents, Downloads and iCloud Drive"), isOn: Binding { preferences.includesPersonalFolders } set: { isOn in
                     Task { await model.includePersonalFolders(isOn) }
@@ -67,7 +86,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: Self.size.width, height: height)
         .onAppear { login.refresh() }
     }
 

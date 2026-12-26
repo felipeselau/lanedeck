@@ -293,3 +293,107 @@ private func server(_ directory: String, port: Int = 3000) -> LocalServer {
         #expect(side(.open) == .unknown)
     }
 }
+
+@Suite struct PeriodTests {
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
+        return calendar
+    }()
+
+    private static func date(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
+    }
+
+    private func branch(_ name: String, _ date: Date, _ change: (inout BranchState) -> Void = { _ in }) -> BranchState {
+        var state = BranchState(name: name, head: name, lastCommit: date, worktree: WorktreeState(path: "/r/\(name)", isMain: false))
+        change(&state)
+        return state
+    }
+
+    private func group(_ branches: [BranchState], servers: [LocalServer] = [], agents: [AgentPresence] = []) -> RepositoryGroup {
+        let state = RepositoryState(
+            repository: Repository(commonDirectory: "/r/.git", name: "r"), defaultBranch: "main", hasRemote: true, branches: branches
+        )
+        return WorkList.groups([state], remote: [:], servers: servers, agents: agents, now: Self.date(31, 9))[0]
+    }
+
+    private func fits(_ group: RepositoryGroup, _ period: ActivityPeriod = .today) -> Bool {
+        group.fits(period, now: Self.date(31, 9), calendar: Self.calendar)
+    }
+
+    @Test(arguments: [
+        (ActivityPeriod.today, date(31, 0)), (.threeDays, date(29, 0)), (.sevenDays, date(25, 0)), (.thirtyDays, date(2, 0)),
+    ])
+    func aPeriodStartsAtLocalMidnightAndCountsToday(period: ActivityPeriod, start: Date) {
+        #expect(period.start(now: Self.date(31, 9), calendar: Self.calendar) == start)
+        #expect(fits(group([branch("in", start)]), period))
+        #expect(!fits(group([branch("out", start.addingTimeInterval(-1))]), period))
+    }
+
+    @Test func midnightEndsToday() {
+        let edited = group([branch("late", Self.date(30, 23, 59))])
+        #expect(edited.fits(.today, now: Self.date(30, 23, 59), calendar: Self.calendar))
+        #expect(!edited.fits(.today, now: Self.date(31, 0), calendar: Self.calendar))
+    }
+
+    @Test func alwaysFitsEverything() { #expect(fits(group([branch("old", .distantPast)]), .always)) }
+
+    @Test func aRepositoryKeepsAllItsBranchesWhenOneIsRecent() {
+        let found = group([branch("recent", Self.date(31, 8)), branch("old", Self.date(1, 9))])
+        #expect(fits(found))
+        #expect(found.items.count == 2)
+    }
+
+    @Test func whatNeedsThePersonOrIsOpenIsNeverFolded() {
+        let old = Self.date(1, 9)
+        let server = LocalServer(
+            identity: ProcessIdentity(pid: 1, startSeconds: 1, startMicroseconds: 0, command: "vite"), name: "vite", ports: [1],
+            workingDirectory: "/r/old", usage: ServerUsage(cpu: nil, memory: 0)
+        )
+        #expect(!fits(group([branch("old", old)])))
+        #expect(fits(group([branch("old", old) { $0.worktree?.conflicted = 1 }])))
+        #expect(fits(group([branch("old", old)], servers: [server])))
+        #expect(fits(group([branch("old", old)], agents: [AgentPresence(kind: .codex, activity: .open, workingDirectory: "/r/old")])))
+        #expect(fits(RepositoryGroup(repository: Repository(commonDirectory: "/x/.git", name: "x"), isReadable: false)))
+    }
+
+    @Test func oldUnsavedWorkIsFoldedButCounted() {
+        let old = Self.date(1, 9)
+        for change in [{ $0.worktree?.changed = 1 }, { $0.worktree?.untracked = 1 }, { $0.unpushed = 1 }] as [(inout BranchState) -> Void] {
+            let found = group([branch("old", old, change)])
+            #expect(!fits(found))
+            #expect(found.isUnsaved)
+        }
+        #expect(!group([branch("old", old)]).isUnsaved)
+    }
+
+    @Test func activityIsWhatWasDoneHereNotTheDateOfTheCommit() {
+        let old = Self.date(1, 9), today = Self.date(31, 8)
+        #expect(fits(group([branch("created today", old) { $0.worktree?.lastMove = today }])))
+        #expect(fits(group([branch("moved today", old) { $0.lastMove = today }])))
+        #expect(!fits(group([branch("pulled today", today) { $0.worktree?.lastMove = old }])))
+        #expect(fits(group([branch("edited today", old) { $0.worktree?.lastEdit = today }])))
+    }
+}
+
+@Suite struct RepositoryNameTests {
+    private func names(_ folders: String...) -> [String] {
+        let repositories = folders.map { Repository(at: $0) }
+        let found = RepositoryNames.distinct(repositories)
+        return repositories.compactMap { found[$0.id] }
+    }
+
+    @Test func onlyRepositoriesWithTheSameNameGetTheFolderAbove() {
+        #expect(names("/code/aurora/api/.git", "/code/borealis/api/.git", "/code/web/.git") == ["aurora/api", "borealis/api", "web"])
+    }
+
+    @Test func moreFoldersAreAddedUntilTheNamesDiffer() {
+        #expect(names("/one/team/api/.git", "/two/team/api/.git") == ["one/team/api", "two/team/api"])
+        #expect(names("/one/team/api/.git", "/two/team/api/.git", "/two/other/api/.git") == ["one/team/api", "two/team/api", "other/api"])
+    }
+
+    @Test func aBareRepositoryAndARepeatedOneAreHandled() {
+        #expect(names("/code/api.git", "/code/api.git") == ["api", "api"])
+    }
+}
