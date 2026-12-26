@@ -5,6 +5,13 @@ public enum WorkList {
         _ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer],
         agents: [AgentPresence] = []
     ) -> [WorkItem] {
+        groups(states, remote: remote, servers: servers, agents: agents).flatMap(\.active).sorted(by: precedes)
+    }
+
+    public static func groups(
+        _ states: [RepositoryState], remote: [GitHubSlug: [String: RemoteBranch]], servers: [LocalServer],
+        agents: [AgentPresence] = []
+    ) -> [RepositoryGroup] {
         let folders = states.flatMap { $0.branches.compactMap { $0.worktree?.path } }.sorted { $0.count > $1.count }
         func grouped<Value>(_ values: [Value], by directory: (Value) -> String) -> [String: [Value]] {
             var owned: [String: [Value]] = [:]
@@ -16,8 +23,8 @@ public enum WorkList {
         }
         let owned = grouped(servers, by: \.workingDirectory)
         let present = grouped(agents.sorted { $0.rank < $1.rank }, by: \.workingDirectory)
-        let items = states.flatMap { state in
-            state.branches.map { branch in
+        return states.map { state in
+            let items = state.branches.map { branch in
                 WorkItem(
                     repository: state.repository, github: state.github, defaultBranch: state.defaultBranch,
                     hasRemote: state.hasRemote, branch: branch,
@@ -25,9 +32,12 @@ public enum WorkList {
                     servers: branch.worktree.flatMap { owned[$0.path] } ?? [],
                     agents: branch.worktree.flatMap { present[$0.path] } ?? []
                 )
-            }
-        }
-        return items.filter(isInProgress).sorted(by: precedes)
+            }.sorted(by: precedes)
+            return RepositoryGroup(
+                repository: state.repository, active: items.filter(isInProgress),
+                quiet: items.filter { !isInProgress($0) && $0.branch.worktree != nil }
+            )
+        }.sorted(by: RepositoryGroup.precedes)
     }
 
     public static func contains(_ path: String, in folder: String) -> Bool {

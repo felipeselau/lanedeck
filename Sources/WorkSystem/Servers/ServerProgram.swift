@@ -2,6 +2,7 @@ import Foundation
 
 struct ServerProgram {
     let name: String
+    let isKnown: Bool
     private let alwaysTool: Bool
 
     init(_ arguments: ProcessArguments) {
@@ -11,10 +12,13 @@ struct ServerProgram {
 
         if let tool = known.lazy.compactMap(Self.toolName).first {
             name = tool
+            isKnown = true
             alwaysTool = true
             return
         }
-        name = known.lazy.compactMap { Self.frameworks[$0] }.first ?? script?.package ?? launch.runtime?.name ?? launch.program
+        let framework = known.lazy.compactMap { Self.frameworks[$0] }.first
+        isKnown = framework != nil
+        name = framework ?? script?.package ?? launch.runtime?.name ?? launch.program
         alwaysTool = launch.isInsideApplication
             || Self.isInsideEditorFolder(arguments.executable) || Self.isInsideEditorFolder(script?.path ?? "")
     }

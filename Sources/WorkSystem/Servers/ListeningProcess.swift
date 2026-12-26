@@ -15,6 +15,7 @@ struct ListeningProcess {
         let ports = ProcessTable.listeningPorts(of: pid)
         guard !ports.isEmpty, let arguments = ProcessTable.arguments(of: pid), ProcessTable.start(of: pid) == start else { return nil }
         let program = ServerProgram(arguments)
+        guard directory != "/" || program.isKnown else { return nil }
         identity = ProcessIdentity(
             pid: pid, startSeconds: start.seconds, startMicroseconds: start.microseconds, command: arguments.command
         )

@@ -1,24 +1,35 @@
 import Foundation
 import WorkCore
 
-enum GitSearch {
+struct GitSearch {
     private static let depth = 5
-    private static let skipped: Set<String> = ["node_modules", "Library", "Pods", "build", "DerivedData", "vendor"]
+    private static let skipped: Set<String> = [
+        "node_modules", "Library", "Pods", "build", "DerivedData", "vendor", "Caches", "Cache", "caches", "cache",
+    ]
+
+    var volume: dev_t?
+    var found: Set<String> = []
+    private var visited: [String: Int] = [:]
+
+    init(volume: dev_t? = nil) { self.volume = volume }
+
+    var repositories: [Repository] { found.sorted().map(Self.repository) }
+
+    static func repository(_ store: String) -> Repository { Repository(commonDirectory: store, name: GitFolder.name(of: store)) }
 
     static func repositories(in roots: [String]) -> [Repository] {
-        var found: Set<String> = []
-        var visited: [String: Int] = [:]
+        var search = GitSearch()
         for root in Set(roots.compactMap(DiskPath.resolved)).sorted() {
-            visit(root, remaining: depth, found: &found, visited: &visited)
+            search.visit(root, remaining: depth)
         }
-        return found.sorted().map { Repository(commonDirectory: $0, name: GitFolder.name(of: $0)) }
+        return search.repositories
     }
 
-    private static func visit(_ folder: String, remaining: Int, found: inout Set<String>, visited: inout [String: Int]) {
+    mutating func visit(_ folder: String, remaining: Int) {
         if let earlier = visited[folder], earlier >= remaining { return }
         visited[folder] = remaining
         if DiskPath.exists(folder + "/.git") {
-            if let store = store(of: folder) { found.insert(store) }
+            if let store = Self.store(of: folder) { found.insert(store) }
             return
         }
         if GitFolder.isStore(folder) {
@@ -26,13 +37,18 @@ enum GitSearch {
             return
         }
         guard remaining > 0, let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return }
-        for name in names where !name.hasPrefix(".") && !skipped.contains(name) && !name.lowercased().hasSuffix(".app") {
-            let child = folder == "/" ? "/" + name : folder + "/" + name
-            if DiskPath.isRealDirectory(child) { visit(child, remaining: remaining - 1, found: &found, visited: &visited) }
-        }
+        for name in names { visitChild(name, of: folder, remaining: remaining - 1) }
     }
 
-    private static func store(of folder: String) -> String? {
+    mutating func visitChild(_ name: String, of folder: String, remaining: Int) {
+        guard !name.hasPrefix("."), !Self.skipped.contains(name), !name.lowercased().hasSuffix(".app") else { return }
+        let child = folder == "/" ? "/" + name : folder + "/" + name
+        guard let information = DiskPath.information(child), information.st_mode & S_IFMT == S_IFDIR,
+              volume == nil || volume == information.st_dev else { return }
+        visit(child, remaining: remaining)
+    }
+
+    static func store(of folder: String) -> String? {
         guard let directory = GitFolder.directory(of: folder), let common = GitFolder.common(of: directory),
               GitFolder.isStore(common) else { return nil }
         if GitFolder.isLinked(directory) || directory == DiskPath.resolved(folder + "/.git") { return common }
