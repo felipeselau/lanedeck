@@ -16,6 +16,11 @@ protocol WorkSource: Sendable {
     func open(_ agent: AgentPresence) async -> Bool
     func reviewClose(of item: WorkItem) async -> CloseReview
     func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome
+    func keptLanes() async -> [KeptLane]
+    func tidyLanes() async
+    func erase(_ lane: KeptLane) async -> KeepProblem?
+    func reviewRestore(of lane: KeptLane) async -> Result<RestorePlan, RestoreProblem>
+    func restore(_ lane: KeptLane, confirmed plan: RestorePlan) async -> RestoreProblem?
     func stop(_ server: LocalServer, force: Bool) async -> ServerStopper.Outcome
 }
 
@@ -25,6 +30,9 @@ struct MacSource: WorkSource {
     private let scanner = ServerScanner()
     private let agentReader = AgentReader()
     private let usageReader = ClaudeUsageReader()
+    private let store = LaneStore(
+        root: URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "com.felipeselau.lanedeck").appending(path: "Removed Folders")
+    )
 
     var hasGit: Bool { git != nil }
 
@@ -73,7 +81,23 @@ struct MacSource: WorkSource {
 
     func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome {
         guard let git else { return .refused(review) }
-        return await WorktreeCloser(reader: git).close(item, confirmed: review)
+        return await WorktreeCloser(reader: git, store: store).close(item, confirmed: review)
+    }
+
+    func keptLanes() async -> [KeptLane] { await store.lanes() }
+
+    func tidyLanes() async { await store.tidy() }
+
+    func erase(_ lane: KeptLane) async -> KeepProblem? { await store.erase(lane.id) }
+
+    func reviewRestore(of lane: KeptLane) async -> Result<RestorePlan, RestoreProblem> {
+        guard let git else { return .failure(.other("git")) }
+        return await LaneRestorer(reader: git, store: store).review(lane)
+    }
+
+    func restore(_ lane: KeptLane, confirmed plan: RestorePlan) async -> RestoreProblem? {
+        guard let git else { return .other("git") }
+        return await LaneRestorer(reader: git, store: store).restore(lane.id, confirmed: plan)
     }
 
     func stop(_ server: LocalServer, force: Bool) async -> ServerStopper.Outcome {

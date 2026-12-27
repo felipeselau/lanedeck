@@ -13,19 +13,22 @@ public enum CloseBlocker: Hashable, Sendable {
     case hiddenChanges(Int)
     case unpushed(Int)
     case nestedRepository(String)
+    case unremovable(String)
     case changedOnDisk
     case agentInUse(AgentKind)
 }
 
-public struct IgnoredEntry: Hashable, Sendable {
+public struct IgnoredEntry: Codable, Hashable, Sendable {
     public var path: String
     public var isDirectory: Bool
     public var bytes: UInt64?
+    public var recipe: String?
 
-    public init(path: String, isDirectory: Bool, bytes: UInt64? = nil) {
+    public init(path: String, isDirectory: Bool, bytes: UInt64? = nil, recipe: String? = nil) {
         self.path = path
         self.isDirectory = isDirectory
         self.bytes = bytes
+        self.recipe = recipe
     }
 }
 
@@ -35,16 +38,25 @@ public struct CloseReview: Equatable, Sendable {
     public var head: String
     public var blockers: [CloseBlocker]
     public var ignored: [IgnoredEntry]
+    public var limits: [KeepLimit]
 
-    public init(path: String, branch: String?, head: String, blockers: [CloseBlocker], ignored: [IgnoredEntry]) {
+    public init(
+        path: String, branch: String?, head: String, blockers: [CloseBlocker], ignored: [IgnoredEntry], limits: [KeepLimit] = []
+    ) {
         self.path = path
         self.branch = branch
         self.head = head
         self.blockers = blockers
         self.ignored = ignored
+        self.limits = limits
     }
 
     public var isAllowed: Bool { blockers.isEmpty }
 
-    public var ignoredFilesFirst: [IgnoredEntry] { ignored.filter { !$0.isDirectory } + ignored.filter(\.isDirectory) }
+    public var kept: [IgnoredEntry] {
+        let kept = ignored.filter { $0.recipe == nil }
+        return kept.filter { !$0.isDirectory } + kept.filter(\.isDirectory)
+    }
+
+    public var left: [IgnoredEntry] { ignored.filter { $0.recipe != nil } }
 }

@@ -11,16 +11,16 @@ struct GitRunner: Sendable {
         "core.fsmonitor=false", "core.quotePath=false", "core.hooksPath=/dev/null", "protocol.allow=never",
     ].flatMap { ["-c", $0] }
 
-    func run(_ arguments: [String], in directory: String, timeout: TimeInterval = 30) async throws -> CommandResult {
+    func run(_ arguments: [String], in directory: String, timeout: TimeInterval = 30, settings: [String] = []) async throws -> CommandResult {
         let names = Set(ProcessInfo.processInfo.environment.keys).union(inherited.keys)
         let dropped = names.filter { $0.hasPrefix("GIT_") && !Self.kept.contains($0) }.sorted().flatMap { ["-u", $0] }
         let environment = [
             "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_NO_LAZY_FETCH=1", "GIT_PAGER=cat", "LC_ALL=C",
             "GIT_CEILING_DIRECTORIES=" + DiskPath.parent(of: directory),
         ]
+        let chosen = Self.settings + settings.flatMap { ["-c", $0] }
         return try await Command.run(
-            URL(fileURLWithPath: "/usr/bin/env"),
-            dropped + environment + [git.path] + Self.settings + ["-C", directory] + arguments,
+            URL(fileURLWithPath: "/usr/bin/env"), dropped + environment + [git.path] + chosen + ["-C", directory] + arguments,
             environment: inherited, timeout: timeout
         )
     }

@@ -26,10 +26,24 @@ enum FolderWalk {
         return found.sorted()
     }
 
+    static func unremovable(in root: String) throws -> String? {
+        let parent = DiskPath.parent(of: root)
+        guard access(parent, W_OK | X_OK) == 0 else { return parent }
+        var found: String?
+        try walk(root, deadline: Date().addingTimeInterval(30), limit: 3_000_000) { path, kind in
+            guard found == nil else { return .skip }
+            let flags = DiskPath.information(path)?.st_flags ?? 0
+            let isFixed = flags & UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND) != 0
+            if isFixed || (kind == S_IFDIR && access(path, R_OK | W_OK | X_OK) != 0) { found = path }
+            return .enter
+        }
+        return found
+    }
+
     static func size(of path: String, deadline: Date) -> UInt64? {
         var total: UInt64 = 0
         do {
-            try walk(path, deadline: min(deadline, Date().addingTimeInterval(1)), limit: 20_000) { item, kind in
+            try walk(path, deadline: min(deadline, Date().addingTimeInterval(3)), limit: 500_000) { item, kind in
                 if kind == S_IFREG, let size = DiskPath.information(item)?.st_size { total += UInt64(max(0, size)) }
                 return .enter
             }

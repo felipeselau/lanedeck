@@ -557,6 +557,8 @@ final class WorkModel {
             await refresh()
         case .refused:
             await showReview(of: request.item, wasUpdated: true)
+        case .notKept, .interrupted:
+            page = .list
         case .failed(let reason):
             notice = .closeFailed(reason)
             page = .list

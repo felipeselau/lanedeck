@@ -10,6 +10,7 @@ final class GitSandbox: @unchecked Sendable {
     let reader: GitReader
     var app: String { root + "/app" }
     var origin: String { root + "/origin.git" }
+    var store: LaneStore { LaneStore(root: URL(fileURLWithPath: root + "/support/kept")) }
     var repository: Repository { Repository(commonDirectory: app + "/.git", name: "app") }
 
     init(empty: Bool = false) throws {

@@ -160,6 +160,7 @@ enum StepText {
         case .hiddenChanges(let count): L(count, one: "1 change is hidden from Git status.", many: "%d changes are hidden from Git status.")
         case .unpushed(let count): L(count, one: "1 commit is not pushed.", many: "%d commits are not pushed.")
         case .nestedRepository(let path): L("There is another repository inside: %@", path)
+        case .unremovable(let path): L("This folder or file is protected and cannot be removed: %@", path)
         case .agentInUse(let kind): L("%@ is using this folder. End that session first.", kind.name)
         case .changedOnDisk: L("The folder could not be checked. Refresh and try again.")
         }

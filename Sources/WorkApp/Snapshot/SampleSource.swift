@@ -87,6 +87,29 @@ final class SampleSource: WorkSource, @unchecked Sendable {
         return closeOutcome
     }
 
+    var lanes: [KeptLane] = []
+    var plan = Result<RestorePlan, RestoreProblem>.success(RestorePlan())
+    var restoreProblem: RestoreProblem?
+    var eraseProblem: KeepProblem?
+
+    func keptLanes() async -> [KeptLane] { lanes }
+
+    func tidyLanes() async { log.append("tidy") }
+
+    func erase(_ lane: KeptLane) async -> KeepProblem? {
+        log.append("erase \(lane.branch)")
+        if eraseProblem == nil { lanes.removeAll { $0.id == lane.id } }
+        return eraseProblem
+    }
+
+    func reviewRestore(of lane: KeptLane) async -> Result<RestorePlan, RestoreProblem> { plan }
+
+    func restore(_ lane: KeptLane, confirmed plan: RestorePlan) async -> RestoreProblem? {
+        log.append("restore \(lane.branch)")
+        if restoreProblem == nil, let index = lanes.firstIndex(where: { $0.id == lane.id }) { lanes[index].state = .restored }
+        return restoreProblem
+    }
+
     func stop(_ server: LocalServer, force: Bool) async -> ServerStopper.Outcome {
         log.append(force ? "force \(server.name)" : "stop \(server.name)")
         if stopOutcome == .stopped { servers.removeAll { $0.identity == server.identity } }

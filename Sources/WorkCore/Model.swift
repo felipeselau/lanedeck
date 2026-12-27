@@ -12,7 +12,7 @@ public struct GitHubSlug: Hashable, Sendable {
     public var url: URL { URL(string: "https://github.com/\(owner)/\(name)")! }
 }
 
-public struct Repository: Hashable, Sendable, Identifiable {
+public struct Repository: Codable, Hashable, Sendable, Identifiable {
     public var commonDirectory: String
     public var name: String
     public var id: String { commonDirectory }

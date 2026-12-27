@@ -315,8 +315,11 @@ private func server(_ directory: String, port: Int = 3000) -> LocalServer {
 
     @Test func looseFilesAreListedBeforeFolders() {
         let entries = [("a-cache", true), (".env.local", false), ("node_modules", true), ("z.key", false)]
-        let review = CloseReview(path: "/r", branch: "b", head: "h", blockers: [], ignored: entries.map { IgnoredEntry(path: $0, isDirectory: $1) })
-        #expect(review.ignoredFilesFirst.map(\.path) == [".env.local", "z.key", "a-cache", "node_modules"])
+        var ignored = entries.map { IgnoredEntry(path: $0, isDirectory: $1) }
+        ignored[2].recipe = "package.json"
+        let review = CloseReview(path: "/r", branch: "b", head: "h", blockers: [], ignored: ignored)
+        #expect(review.kept.map(\.path) == [".env.local", "z.key", "a-cache"])
+        #expect(review.left.map(\.path) == ["node_modules"])
     }
 
     @Test func aRecentEditKeepsAnOldBranchInView() {

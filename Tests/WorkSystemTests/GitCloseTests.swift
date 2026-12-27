@@ -11,7 +11,7 @@ private func refuses(
     let before = try box.contents(of: path)
     let review = await box.reader.reviewClose(of: item)
     #expect(review.blockers == expected, sourceLocation: sourceLocation)
-    let outcome = await WorktreeCloser(reader: box.reader).close(item, confirmed: review)
+    let outcome = await WorktreeCloser(reader: box.reader, store: box.store).close(item, confirmed: review)
     #expect(outcome == .refused(review), sourceLocation: sourceLocation)
     #expect(try box.contents(of: path) == before, sourceLocation: sourceLocation)
 }
@@ -33,8 +33,9 @@ private func refuses(
             IgnoredEntry(path: ".env", isDirectory: false, bytes: 6),
             IgnoredEntry(path: "node_modules", isDirectory: true, bytes: 8),
         ])
+        #expect(review.left.isEmpty)
         try box.write("more", to: path + "/node_modules/b/later.js")
-        #expect(await WorktreeCloser(reader: reader).close(item, confirmed: review) == .closed)
+        #expect(await WorktreeCloser(reader: reader, store: box.store).close(item, confirmed: review) == .closed)
         #expect(!DiskPath.exists(path))
         #expect(try box.git(["rev-parse", "ação/dois"], in: box.app) == item.branch.head)
         let removals = box.calls.filter { $0.contains("worktree remove") }
@@ -59,7 +60,7 @@ private func refuses(
         let review = await box.reader.reviewClose(of: proven)
         #expect(review.isAllowed)
         try box.commit("After the merge", in: path)
-        guard case .refused(let fresh) = await WorktreeCloser(reader: box.reader).close(proven, confirmed: review) else {
+        guard case .refused(let fresh) = await WorktreeCloser(reader: box.reader, store: box.store).close(proven, confirmed: review) else {
             Issue.record("closed")
             return
         }
@@ -162,7 +163,7 @@ private func refuses(
             let reader = try box.wrapper("case \"$*\" in *'\(command)'*) exit 1;; esac")
             let review = await reader.reviewClose(of: item)
             #expect(review.blockers.contains(.changedOnDisk), "\(command)")
-            #expect(await WorktreeCloser(reader: reader).close(item, confirmed: innocent) != .closed)
+            #expect(await WorktreeCloser(reader: reader, store: box.store).close(item, confirmed: innocent) != .closed)
             #expect(DiskPath.exists(path + "/feature.txt"))
         }
     }
@@ -211,6 +212,15 @@ private func refuses(
         try await refuses(box, box.item(path), with: [.hiddenChanges(1)])
     }
 
+    @Test(arguments: ["folder", "file", "parent"])
+    func somethingGitCouldRemoveOnlyInPart(_ kind: String) async throws {
+        try box.write("1", to: path + "/data/closed/file")
+        let target = ["folder": path + "/data/closed", "file": path + "/data/closed/file", "parent": box.root][kind]!
+        if kind == "file" { chflags(target, UInt32(UF_IMMUTABLE)) } else { chmod(target, 0o555) }
+        defer { if kind == "file" { chflags(target, 0) } else { chmod(target, 0o755) } }
+        try await refuses(box, box.item(path), with: [.unremovable(target)])
+    }
+
     @Test func anotherWorktreeInside() async throws {
         let inner = path + "/node_modules/inner"
         try box.git(["worktree", "add", "-q", "--no-track", "-b", "inner", inner, "origin/main"], in: box.app)
@@ -250,7 +260,7 @@ private func refuses(
         try box.write("1", to: path + "/data/closed/file")
         chmod(path + "/data/closed", 0)
         let review = await box.reader.reviewClose(of: item)
-        let outcome = await WorktreeCloser(reader: box.reader).close(item, confirmed: review)
+        let outcome = await WorktreeCloser(reader: box.reader, store: box.store).close(item, confirmed: review)
         chmod(path + "/data/closed", 0o755)
         #expect(review.blockers.contains(.changedOnDisk))
         #expect(outcome != .closed)
@@ -264,7 +274,7 @@ private func refuses(
         #expect(review.isAllowed)
         try box.write("precious", to: path + "/" + name)
         let before = try box.contents(of: path)
-        guard case .refused(let fresh) = await WorktreeCloser(reader: box.reader).close(item, confirmed: review) else {
+        guard case .refused(let fresh) = await WorktreeCloser(reader: box.reader, store: box.store).close(item, confirmed: review) else {
             Issue.record("closed")
             return
         }
@@ -276,7 +286,7 @@ private func refuses(
         let item = try await box.item(path)
         let review = await box.reader.reviewClose(of: item)
         let reader = try box.wrapper("case \"$*\" in *'worktree remove'*) echo precious > '\(path)/late.txt';; esac")
-        guard case .failed = await WorktreeCloser(reader: reader).close(item, confirmed: review) else {
+        guard case .failed = await WorktreeCloser(reader: reader, store: box.store).close(item, confirmed: review) else {
             Issue.record("closed")
             return
         }
@@ -284,12 +294,10 @@ private func refuses(
         #expect(DiskPath.exists(path + "/feature.txt"))
     }
 
-    @Test func aBigIgnoredFolderHasNoSize() async throws {
-        try box.write("", to: path + "/.env")
+    @Test func aFolderThatTakesTooLongToMeasureHasNoSize() async throws {
         try FileManager.default.createDirectory(atPath: path + "/data", withIntermediateDirectories: true)
-        for number in 0..<20_050 { close(open(path + "/data/\(number)", O_CREAT | O_WRONLY, 0o644)) }
-        let review = await box.reader.reviewClose(of: try box.item(path))
-        #expect(review.isAllowed)
-        #expect(review.ignored.map(\.bytes) == [0, nil])
+        for number in 0..<600 { close(open(path + "/data/\(number)", O_CREAT | O_WRONLY, 0o644)) }
+        #expect(FolderWalk.size(of: path + "/data", deadline: .distantPast) == nil)
+        #expect(FolderWalk.size(of: path + "/data", deadline: .distantFuture) == 0)
     }
 }

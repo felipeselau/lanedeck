@@ -38,7 +38,7 @@ extension GitReader {
     func measured(_ review: CloseReview) async -> CloseReview {
         await DiskPath.offCooperativePool {
             var review = review
-            let deadline = Date().addingTimeInterval(5)
+            let deadline = Date().addingTimeInterval(8)
             for index in review.ignored.indices {
                 review.ignored[index].bytes = FolderWalk.size(
                     of: review.path + "/" + review.ignored[index].path, deadline: deadline
@@ -82,6 +82,8 @@ extension GitReader {
             .filter { DiskPath.exists($0 + "/.git") }
         let path = entry.path
         let nested = try await DiskPath.offCooperativePool { Result { try FolderWalk.nestedRepositories(in: path) } }.get()
+        let fixed = try await DiskPath.offCooperativePool { Result { try FolderWalk.unremovable(in: path) } }.get()
+        if let fixed { review.blockers.append(.unremovable(fixed)) }
 
         let status = try StatusReading.parse(try await runner.read(
             [
@@ -97,7 +99,15 @@ extension GitReader {
         review.blockers += Set(inside + submodules + nested).sorted().map { .nestedRepository($0) }
         review.ignored = status.ignored.sorted().map { name in
             let isDirectory = name.hasSuffix("/")
-            return IgnoredEntry(path: isDirectory ? String(name.dropLast()) : name, isDirectory: isDirectory)
+            let path = isDirectory ? String(name.dropLast()) : name
+            return IgnoredEntry(path: path, isDirectory: isDirectory, recipe: isDirectory ? Recipe.proof(for: path, in: entry.path) : nil)
+        }
+        let large = try await runner.read(["ls-files", "-z", "--", ":(attr:filter=lfs)"], in: entry.path).fields.count
+        if large > 0 { review.limits.append(.largeFiles(large)) }
+        let modules = index.count { $0.mode == "160000" }
+        if modules > 0 { review.limits.append(.submodules(modules)) }
+        if let folder = GitFolder.directory(of: entry.path), ["config.worktree", "info/sparse-checkout"].contains(where: { DiskPath.exists(folder + "/" + $0) }) {
+            review.limits.append(.folderSettings)
         }
     }
 }

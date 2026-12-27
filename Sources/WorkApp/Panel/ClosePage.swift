@@ -89,7 +89,7 @@ struct ClosePage: View {
             )
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(request.review.ignoredFilesFirst, id: \.self) { entry in
+                    ForEach(request.review.kept, id: \.self) { entry in
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.path).lineLimit(1).truncationMode(.middle).help(entry.path)
                             Spacer()
