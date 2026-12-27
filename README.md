@@ -11,7 +11,7 @@ Uma raia na barra de menus para cada branch em andamento: agente, worktree, serv
 </p>
 
 - **Repositórios:** encontrados sozinhos na pasta pessoal. O que precisa de você fica num bloco no topo, e cada branch mostra um só estado. Você escolhe o período e o que aparece em cada linha.
-- **Agentes:** sessões abertas do Claude Code, Codex, Cursor, OpenCode e Gemini, com tokens e custo estimado para o Claude Code.
+- **Agentes:** sessões abertas do Claude Code, Codex, Cursor, OpenCode e Gemini, com tokens e custo estimado para o Claude Code. Um botão abre o app onde o agente está rodando.
 - **Servidores:** servidores locais abertos, os dos seus projetos separados dos outros, com porta, branch, CPU e memória.
 
 ## Baixar
@@ -61,7 +61,7 @@ One lane in the menu bar for each branch in progress: agent, worktree, local ser
 </p>
 
 - **Repositories:** found in your home folder without setup. What needs you is in a block on top, and each branch shows a single state. You choose the period and what each row shows.
-- **Agents:** open sessions of Claude Code, Codex, Cursor, OpenCode and Gemini, with tokens and an estimated cost for Claude Code.
+- **Agents:** open sessions of Claude Code, Codex, Cursor, OpenCode and Gemini, with tokens and an estimated cost for Claude Code. A button opens the app the agent runs in.
 - **Servers:** open local servers, those from your projects apart from the others, with port, branch, CPU and memory.
 
 ### Download
