@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lanedeck: limpe o que seus agentes deixam no Mac, com volta</title>
+  <meta name="description" content="App grátis de barra de menus para Mac. Mostra o que falta em cada branch e limpa pastas e servidores que sobraram depois do merge.">
+  <meta name="theme-color" content="#10275a">
+  <link rel="canonical" href="https://felipeselau.github.io/lanedeck/">
+  <link rel="alternate" hreflang="pt-BR" href="https://felipeselau.github.io/lanedeck/">
+  <link rel="alternate" hreflang="en" href="https://felipeselau.github.io/lanedeck/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lanedeck: limpe o que seus agentes deixam no Mac, com volta">
+  <meta property="og:description" content="App grátis de barra de menus para Mac. Mostra o que falta em cada branch e limpa pastas e servidores que sobraram depois do merge.">
+  <meta property="og:url" content="https://felipeselau.github.io/lanedeck/">
+  <meta property="og:image" content="https://felipeselau.github.io/lanedeck/img/share-pt-BR.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="img/icon.png">
+  <link rel="apple-touch-icon" href="img/icon.png">
+  <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Ir para o conteúdo</a>
+  <main id="main">
+    <section class="hero">
+      <svg class="road" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-45 500 500)"><rect x="-300" y="250" width="1700" height="150" rx="34" fill="#1a3a7d"/><rect x="60" y="420" width="1700" height="150" rx="34" fill="#214a9e"/><rect x="-300" y="590" width="1700" height="150" rx="34" fill="#16316c"/></g></svg>
+      <header class="wrap bar">
+        <a class="brand" href="./"><img src="img/icon.png" alt="" width="36" height="36">Lanedeck</a>
+        <a href="#install">Instalar</a>
+        <a href="https://github.com/felipeselau/lanedeck">GitHub</a>
+        <a href="en/" lang="en" hreflang="en">English</a>
+      </header>
+      <div class="wrap pitch">
+        <h1><span>Seus agentes deixam rastros.</span> <span>O Lanedeck limpa, e você pode voltar atrás.</span></h1>
+        <div class="offer">
+          <p>Um app de barra de menus para Mac. Ele mostra o que falta em cada branch e limpa as pastas e os servidores que sobraram das que já entraram na main.</p>
+          <a class="act" href="https://github.com/felipeselau/lanedeck/releases/latest/download/Lanedeck.dmg">Baixar grátis</a>
+        </div>
+        <p class="fine">Beta grátis, para macOS 14 ou mais novo, em Macs com chip Apple. O macOS bloqueia a primeira abertura. <a href="#install">Veja como liberar</a>.</p>
+      </div>
+      <div class="wrap demo">
+        <div class="demo-top">
+          <p role="status">3 branches já estão na main e ainda ocupam 2,6 GB</p>
+          <button class="act tidy" type="button" hidden data-clean="Limpar prontas" data-restore="Restaurar" data-before="3 branches já estão na main e ainda ocupam 2,6 GB" data-after="3 branches limpas. As cópias ficam por 30 dias">Limpar prontas</button>
+        </div>
+        <ul class="lanes">
+          <li class="lane"><div><div><b>checkout-pix<small>storefront</small></b><span>Claude Code espera sua permissão</span><span class="size"></span></div></div></li>
+          <li class="lane done"><div><div><b>search-filters<small>storefront</small></b><span>Já está na main. Servidor ligado na porta 3000</span><span class="size">1,1 GB</span></div></div></li>
+          <li class="lane done"><div><div><b>gift-cards<small>storefront</small></b><span>Já está na main</span><span class="size">940 MB</span></div></div></li>
+          <li class="lane"><div><div><b>new-product-page<small>storefront</small></b><span>Claude Code está trabalhando</span><span class="size"></span></div></div></li>
+          <li class="lane done"><div><div><b>refund-emails<small>orders-api</small></b><span>Já está na main</span><span class="size">560 MB</span></div></div></li>
+        </ul>
+        <p class="fine">Demonstração com dados inventados. Clique no botão para limpar e restaurar.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap left">
+        <div>
+          <h2>O merge acaba. A bagunça fica.</h2>
+          <p class="lead">Cada agente costuma trabalhar em uma pasta só dele, com dependências e servidor próprios. Depois do merge, ninguém volta para arrumar.</p>
+          <ul class="traces"><li><b>Pastas</b><span>Uma worktree por branch, cada uma com sua cópia de <code>node_modules</code>.</span></li><li><b>Servidores</b><span>Processos que continuam ligados, ocupando portas e memória.</span></li><li><b>Dúvida</b><span>Um <code>.env</code> ou um banco local que talvez só exista ali. Por isso ninguém apaga.</span></li></ul>
+        </div>
+        <figure class="shot"><img src="img/servidores.webp" width="760" height="642" alt="A aba Servidores do Lanedeck, com os servidores de cada projeto, a branch e a porta" loading="lazy"></figure>
+      </div>
+    </section>
+
+    <section class="review">
+      <div class="wrap">
+        <h2>Você vê tudo antes de limpar</h2>
+        <p class="lead">O Lanedeck só oferece a limpeza quando a branch já entrou na main. Antes de remover, mostra o que vai guardar e o que fica de fora.</p>
+        <div class="sort">
+          <div class="kept"><h3>Guardado neste Mac</h3><ul><li><code>.env</code></li><li><code>.env.local</code></li><li><code>dev.sqlite</code></li><li><code>certs/</code></li></ul><p>Arquivos que o Git ignora e que podem existir só ali. A cópia é conferida antes de a pasta sair. Se algo falhar, nada é removido.</p></div>
+          <div class="skipped"><h3>Fica de fora</h3><ul><li><code>node_modules</code></li><li><code>.venv</code></li></ul><p>O que o projeto consegue baixar ou gerar de novo.</p></div>
+        </div>
+        <div class="checks"><div><h3>Trabalho sem commit ou push impede a limpeza</h3><p>O app diz o que falta e deixa a pasta como está.</p></div><div><h3>Agente aberto também impede</h3><p>Uma branch em uso não entra na limpeza.</p></div></div>
+      </div>
+    </section>
+
+    <section class="back">
+      <div class="wrap">
+        <p class="days">30<small>dias para voltar atrás</small></p>
+        <div>
+          <h2>Mudou de ideia? Restaure.</h2>
+          <p class="lead">A pasta volta para o mesmo lugar, na mesma branch e no mesmo commit, com os arquivos que foram guardados.</p>
+          <p class="plain">O que ficou de fora, como <code>node_modules</code>, você instala de novo. Se a branch mudou ou o lugar já está ocupado, o app avisa e não sobrescreve nada.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="daily">
+      <div class="wrap">
+        <h2>Até o merge, veja o que falta</h2>
+        <p class="lead">Agente, servidor, Git, pull request e testes ficam juntos, por branch. O que precisa de você aparece primeiro.</p>
+        <div class="pair">
+          <figure>
+            <div class="shot"><img src="img/repositorios.webp" width="760" height="1006" alt="A aba Repositórios, com o bloco Precisa de você no topo" loading="lazy"></div>
+            <figcaption><h3>Repositórios</h3><p>Encontrados sozinhos na sua pasta pessoal. Cada branch mostra um só estado, e o resto abre com um clique.</p></figcaption>
+          </figure>
+          <figure>
+            <div class="shot"><img src="img/agentes.webp" width="760" height="778" alt="A aba Agentes, com sessões esperando, trabalhando e abertas" loading="lazy"></div>
+            <figcaption><h3>Agentes</h3><p>Veja quem espera, quem trabalha e quem parou no Claude Code. Codex, Cursor, OpenCode e Gemini aparecem quando estão abertos.</p></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="private">
+      <div class="wrap">
+        <h2>Fica no seu Mac</h2>
+        <dl><div><dt>O que ele lê</dt><dd>Seus repositórios Git, sem baixar nada deles, e os processos do seu usuário. Do Claude Code, lê o estado das sessões, o modelo e a contagem de tokens, nunca o texto das conversas.</dd></div><div><dt>O que ele acessa na internet</dt><dd>O GitHub, para ver pull requests e testes pelo <code>gh</code> em que você já entrou, e para saber se há versão nova. Essa conferência pode ser desligada.</dd></div><div><dt>Onde ficam as cópias</dt><dd>Em uma pasta que só o seu usuário abre, fora do backup do Time Machine. São apagadas depois de 30 dias ou quando você quiser.</dd></div><div><dt>O que ele não faz</dt><dd>Não tem cadastro nem telemetria, não guarda seu login do GitHub e não apaga branches no GitHub.</dd></div></dl>
+      </div>
+    </section>
+
+    <section class="install" id="install">
+      <div class="wrap">
+        <div>
+          <h2>Instale em quatro passos</h2>
+          <a class="act" href="https://github.com/felipeselau/lanedeck/releases/latest/download/Lanedeck.dmg">Baixar grátis</a>
+          <p class="fine">Para macOS 14 ou mais novo, em Macs com chip Apple.</p>
+        </div>
+        <div>
+          <ol class="steps"><li><div><b>Arraste para Aplicativos</b>Abra o Lanedeck.dmg e arraste o app.</div></li><li><div><b>Abra o Lanedeck</b>O macOS mostra um aviso e o app não abre. Feche o aviso.</div></li><li><div><b>Clique em Abrir Mesmo Assim</b>Fica em Ajustes do Sistema, na página Privacidade e Segurança.</div></li><li><div><b>Procure o ícone na barra de menus</b>O Lanedeck não aparece no Dock. Para ver pull requests, instale o <code>gh</code> e entre na sua conta.</div></li></ol>
+          <p class="fine">A Apple só verifica apps enviados por uma conta paga de desenvolvedor, e o Lanedeck ainda não usa uma. Você libera o app uma única vez.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap foot">
+    <span>© 2026 Luiz Felipe Scheffer Selau</span>
+    <a href="https://github.com/felipeselau/lanedeck/releases">Todas as versões</a>
+    <a href="https://github.com/felipeselau/lanedeck/issues">Relatar um problema</a>
+    <a href="https://github.com/felipeselau/lanedeck/blob/main/LICENSE">Licença</a>
+  </footer>
+  <script type="module" src="demo.js"></script>
+</body>
+</html>
