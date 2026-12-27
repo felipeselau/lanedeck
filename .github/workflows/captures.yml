@@ -44,3 +44,24 @@ jobs:
           path: pictures
           retention-days: 14
           if-no-files-found: error
+
+  branch:
+    needs: captures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: captures
+          path: pictures
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan fresh-captures
+          git rm -rfq --cached .
+          git add -f pictures
+          git commit -qm "Captures of $(cat capture-ref)"
+          git push --force origin HEAD:refs/heads/creative-captures

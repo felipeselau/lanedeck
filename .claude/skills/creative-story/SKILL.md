@@ -33,7 +33,7 @@ Read `product/facts.json`, `product/formats.json`, `product/style.md` and `captu
       "start": 0,
       "end": 4,
       "learn": "what the viewer now understands",
-      "copy": ["Your agents leave a trail."],
+      "copy": ["Your agents leave traces."],
       "claims": ["trail"],
       "captures": ["screens/trail-light-en.png"],
       "motion": "what moves, in what order, and why"
