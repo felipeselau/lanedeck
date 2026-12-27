@@ -17,7 +17,7 @@
       "en": "Coding agents leave folders of merged branches and running servers behind.",
       "pt": "Agentes deixam para trás pastas de branches integradas e servidores ligados.",
       "evidence": [
-        "panel*",
+        "trail*", "panel*",
         "servers*",
         "ready*"
       ]
