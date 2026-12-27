@@ -2,8 +2,15 @@ import AppKit
 import SwiftUI
 import WorkCore
 
+private final class SnapshotWindow: NSWindow {
+    var pictureScale: CGFloat = 2
+    override var backingScaleFactor: CGFloat { pictureScale }
+}
+
 @MainActor
 enum Snapshot {
+    private static let scale = CGFloat(min(max(UserDefaults.standard.object(forKey: "snapshotScale").map { "\($0)" }.flatMap(Double.init) ?? 2, 1), 6))
+
     private struct Scene {
         var name: String
         var prepare: (WorkModel, SampleSource) async -> Void = { _, _ in }
@@ -190,7 +197,8 @@ enum Snapshot {
         .environment(\.controlActiveState, .key)
         let hosting = NSHostingView(rootView: content)
         hosting.appearance = NSAppearance(named: look)
-        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        let window = SnapshotWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        window.pictureScale = scale
         window.isReleasedWhenClosed = false
         window.appearance = hosting.appearance
         window.contentView = hosting
@@ -206,7 +214,7 @@ enum Snapshot {
     private static func write(_ view: NSView, to url: URL) {
         let size = view.bounds.size
         guard let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ) else { return }
         bitmap.size = size
