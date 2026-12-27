@@ -1,0 +1,16 @@
+{
+  "judge-product": {
+    "real_ui": "Every interface shown matches a reference capture. No invented control, screen, label or value.",
+    "claims_true": "Every sentence on screen is supported by the allowed claims. Nothing implies numbers, customers, awards or features outside them. Nothing goes past the `limits` in the facts, such as saying that nothing can be lost.",
+    "action_matches": "Where a pointer is shown, it sits on the control that causes the next picture, and the next picture is what that control really does.",
+    "no_fake_hardware": "No generated hand, no drawn or 3D Mac, no Apple logo."
+  },
+  "judge-craft": {
+    "readable": "All text can be read at the phone-size frames, and nothing is cropped, overlapped or low in contrast.",
+    "hierarchy": "Each scene has one clear focus. Nothing competes with the panel.",
+    "consistent": "Type, colour, spacing and corners belong to one system across all scenes.",
+    "serious": "The tone is calm and professional. No playful, neon, confetti, bounce or game-like effect.",
+    "finished": "The copy of one scene is gone before the next one appears. The ending is short, and the name in it is easy to read. No empty stretch, stray element, placeholder, abrupt jump or generic template look."
+  },
+  "judge-viewer": {}
+}

@@ -1,0 +1,46 @@
+name: Captures
+
+on:
+  push:
+    branches: [creative-pipeline]
+    paths: [capture-ref, .github/workflows/captures.yml]
+
+concurrency:
+  group: captures
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  captures:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: ref
+        run: |
+          name="$(tr -d '[:space:]' < capture-ref)"
+          [[ "$name" =~ ^[A-Za-z0-9._/-]+$ ]]
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.ref.outputs.name }}
+          path: app
+          persist-credentials: false
+      - run: app/scripts/bundle.sh
+      - env:
+          REF: ${{ steps.ref.outputs.name }}
+        run: |
+          app/dist/Lanedeck.app/Contents/MacOS/Lanedeck --snapshot "$PWD/pictures" -snapshotScale 4
+          version="$(plutil -extract CFBundleShortVersionString raw app/dist/Lanedeck.app/Contents/Info.plist)"
+          printf '{"app": "Lanedeck", "version": "%s", "ref": "%s", "commit": "%s"}\n' "$version" "$REF" "$(git -C app rev-parse HEAD)" > pictures/source.json
+          ls pictures | wc -l
+      - uses: actions/upload-artifact@v6
+        with:
+          name: captures
+          path: pictures
+          retention-days: 14
+          if-no-files-found: error

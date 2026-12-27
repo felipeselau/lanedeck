@@ -1,0 +1,42 @@
+{
+  "q1": {
+    "ask": "What does this app keep track of?",
+    "options": {
+      "a": "Tasks and deadlines of a team",
+      "b": "Files in a cloud drive",
+      "c": "The Mac's battery and memory",
+      "d": "Code branches, with the agents and servers that work on them",
+      "e": "I cannot tell"
+    }
+  },
+  "q2": {
+    "ask": "What does the app put first?",
+    "options": {
+      "a": "The newest project",
+      "b": "What needs the person",
+      "c": "The largest folder",
+      "d": "Unread messages",
+      "e": "I cannot tell"
+    }
+  },
+  "q3": {
+    "ask": "What did the person do with work that was finished?",
+    "options": {
+      "a": "Cleaned up what it left on the Mac",
+      "b": "Sent it to a colleague",
+      "c": "Published it to a store",
+      "d": "Printed a report",
+      "e": "I cannot tell"
+    }
+  },
+  "q4": {
+    "ask": "What if the person changes their mind after that?",
+    "options": {
+      "a": "They start again from nothing",
+      "b": "They call support",
+      "c": "They restore it from the app",
+      "d": "They need a backup disk",
+      "e": "I cannot tell"
+    }
+  }
+}

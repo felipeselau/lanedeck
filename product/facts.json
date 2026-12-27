@@ -1,0 +1,117 @@
+{
+  "name": "Lanedeck",
+  "address": "github.com/felipeselau/lanedeck",
+  "tone": "Serious, calm, precise. No mascot, no jokes, no game-like effects, no exclamation marks.",
+  "tagline": {
+    "en": [
+      "Your agents leave a trail.",
+      "Lanedeck cleans it up, and you can undo it."
+    ],
+    "pt": [
+      "Seus agentes deixam rastros.",
+      "O Lanedeck limpa, e você pode voltar atrás."
+    ]
+  },
+  "claims": {
+    "trail": {
+      "en": "Coding agents leave folders of merged branches and running servers behind.",
+      "pt": "Agentes deixam para trás pastas de branches integradas e servidores ligados.",
+      "evidence": [
+        "panel*",
+        "servers*",
+        "ready*"
+      ]
+    },
+    "needs": {
+      "en": "The branches that need you come first.",
+      "pt": "As branches que precisam de você vêm primeiro.",
+      "evidence": [
+        "panel*",
+        "agents*"
+      ]
+    },
+    "branch": {
+      "en": "Agent, server, Git and pull request of a branch in one place.",
+      "pt": "Agente, servidor, Git e pull request de uma branch em um lugar.",
+      "evidence": [
+        "panel-open*",
+        "servers-open*",
+        "agents-open*"
+      ]
+    },
+    "clean": {
+      "en": "Clean up what is already merged, after you confirm.",
+      "pt": "Limpe o que já foi integrado, depois de confirmar.",
+      "evidence": [
+        "clean*",
+        "ready*"
+      ]
+    },
+    "restore": {
+      "en": "Restore what you cleaned.",
+      "pt": "Restaure o que você limpou.",
+      "evidence": [
+        "history*",
+        "restored*"
+      ]
+    },
+    "agents": {
+      "en": "See which agents are working and which wait for you.",
+      "pt": "Veja quais agentes trabalham e quais esperam você.",
+      "evidence": [
+        "agents*"
+      ]
+    },
+    "servers": {
+      "en": "See which branch each local server belongs to.",
+      "pt": "Veja de qual branch é cada servidor local.",
+      "evidence": [
+        "servers*"
+      ]
+    }
+  },
+  "limits": [
+    "Cleaning removes the folder of a merged worktree and stops the servers that run in it. It always asks first. It never touches the branch on GitHub.",
+    "Do not say that the local branch is deleted.",
+    "Files that Git ignores are kept on this Mac for a limited time. What can be made again, such as node_modules, is not kept. Never say that nothing is lost, or that it is forever.",
+    "Only Claude Code reports that it is working or waiting. Codex, Cursor and the others show only as open.",
+    "Cost is an estimate, never a bill.",
+    "The app reads pull requests through gh, so never say that it works without the internet."
+  ],
+  "banned_words": [
+    "revolutionary",
+    "magical",
+    "magic",
+    "game-changer",
+    "supercharge",
+    "unleash",
+    "10x",
+    "ultimate",
+    "best",
+    "first ever",
+    "only app",
+    "ai-powered",
+    "trusted by",
+    "users love",
+    "lose nothing",
+    "never lose",
+    "forever",
+    "effortless",
+    "seamless",
+    "revolucionário",
+    "mágico",
+    "mágica",
+    "turbine",
+    "definitivo",
+    "melhor",
+    "o único",
+    "com ia",
+    "usado por",
+    "inédito",
+    "sem perder nada",
+    "nunca perca",
+    "para sempre",
+    "fechar",
+    "feche"
+  ]
+}
