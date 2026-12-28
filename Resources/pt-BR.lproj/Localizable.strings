@@ -95,12 +95,13 @@
 "Install GitHub's gh tool to see pull requests and checks." = "Instale o gh, do GitHub, para ver pull requests e CI.";
 "It may be working here: %@" = "Ele pode estar trabalhando aqui: %@";
 "Keeps the branch and its commits" = "Mantém a branch e os commits";
-"Know when an agent waits for you or stops, and when checks fail. They are off." = "Saiba quando um agente espera você ou para, e quando os checks falham. Estão desligadas.";
+"Know when an agent waits for you or stops, and when checks fail. They are off." = "Saiba quando um agente espera você ou para, e quando o CI falha. Estão desligadas.";
 "Last %d Days" = "Últimos %d dias";
 "Leave It Running" = "Deixar Rodando";
 "Look in Desktop, Documents, Downloads and iCloud Drive" = "Procurar na Mesa, Documentos, Downloads e iCloud Drive";
 "Looking for branches" = "Procurando branches";
 "Looking for repositories" = "Procurando repositórios";
+"Looking in your home folder. The first time can take a little longer." = "Verificando a pasta pessoal. Na primeira vez, pode demorar um pouco mais.";
 "Merge not finished" = "Merge pela metade";
 "Merged" = "Integrada";
 "Merged, but %@ is still open here" = "Integrada, mas %@ continua aberto aqui";
@@ -235,7 +236,7 @@
 "What to Show" = "O que mostrar";
 "When an agent stops" = "Quando um agente para";
 "When an agent waits for you" = "Quando um agente espera você";
-"When checks fail on GitHub" = "Quando os checks falham no GitHub";
+"When checks fail on GitHub" = "Quando o CI falha no GitHub";
 "Window" = "Janela";
 "Working" = "Trabalhando";
 "You hid every repository that was found. Show them again in Settings." = "Você ocultou todos os repositórios encontrados. Mostre de novo nos Ajustes.";

@@ -185,7 +185,7 @@ enum Snapshot {
         let isDark = look == .darkAqua
         let content = Group {
             if scene.isSettings {
-                SettingsView(model: model, login: LoginItem(isRehearsal: true), companions: companions, addFolder: {}, height: 1560)
+                SettingsView(model: model, login: LoginItem(isRehearsal: true), companions: companions, addFolder: {}, height: 1420)
             } else {
                 PanelView(model: model, companions: companions, actions: PanelActions(), now: SampleWork.now)
                     .background(isDark ? Color(white: 0.16) : Color(white: 0.965))

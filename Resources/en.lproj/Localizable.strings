@@ -101,6 +101,7 @@
 "Look in Desktop, Documents, Downloads and iCloud Drive" = "Look in Desktop, Documents, Downloads and iCloud Drive";
 "Looking for branches" = "Looking for branches";
 "Looking for repositories" = "Looking for repositories";
+"Looking in your home folder. The first time can take a little longer." = "Looking in your home folder. The first time can take a little longer.";
 "Merge not finished" = "Merge not finished";
 "Merged" = "Merged";
 "Merged, but %@ is still open here" = "Merged, but %@ is still open here";

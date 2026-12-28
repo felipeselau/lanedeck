@@ -13,7 +13,7 @@ struct WelcomePage: View {
                     .foregroundStyle(.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            WelcomeRow(symbol: "folder", title: repositories, detail: L("Your home folder was searched. Choose a folder if your code is somewhere else.")) {
+            WelcomeRow(symbol: "folder", title: repositories, detail: place) {
                 if model.hasLoaded { Button(L("Add Folder…"), action: actions.chooseFolder) } else { ProgressView().controlSize(.small) }
             }
             WelcomeRow(symbol: "arrow.triangle.pull", title: L("GitHub"), detail: gitHub) { EmptyView() }
@@ -43,6 +43,12 @@ struct WelcomePage: View {
 
     private var repositories: String {
         model.hasLoaded ? L(model.groups.count, one: "1 repository found", many: "%d repositories found") : L("Looking for repositories")
+    }
+
+    private var place: String {
+        model.hasLoaded
+            ? L("Your home folder was searched. Choose a folder if your code is somewhere else.")
+            : L("Looking in your home folder. The first time can take a little longer.")
     }
 
     private var gitHub: String {
