@@ -10,10 +10,7 @@ extension GitReader {
         var review = CloseReview(
             path: item.branch.worktree?.path ?? "", branch: item.branch.name, head: item.branch.head, blockers: [], ignored: []
         )
-        guard let expected = item.branch.worktree else {
-            review.blockers = [.noWorktree]
-            return review
-        }
+        guard let expected = item.branch.worktree else { return await inspectBranch(item, review) }
         do {
             let snapshot = try await GitSnapshot.read(item.repository, with: runner)
             guard let entry = snapshot.worktrees.first(where: { $0.path == expected.path }) else {
@@ -29,9 +26,30 @@ extension GitReader {
             if try operation(at: entry.path) != nil { review.blockers.append(.operationInProgress) }
             review.blockers += try await historyBlockers(entry, item, snapshot)
             try await inspectFiles(of: entry, among: snapshot.worktrees, into: &review)
+            if review.isAllowed, let name = entry.branch, let branch = snapshot.local(name), branch.target.isEmpty {
+                var others = snapshot
+                others.worktrees.removeAll { $0.path == entry.path }
+                review.canDeleteBranch = !isInUse(name, in: others)
+            }
         } catch {
             if !review.blockers.contains(.changedOnDisk) { review.blockers.append(.changedOnDisk) }
         }
+        return review
+    }
+
+    private func inspectBranch(_ item: WorkItem, _ review: CloseReview) async -> CloseReview {
+        var review = review
+        do {
+            let snapshot = try await GitSnapshot.read(item.repository, with: runner)
+            guard let name = item.branch.name, let branch = snapshot.local(name), branch.target.isEmpty, !isInUse(name, in: snapshot) else {
+                throw GitProblem.unreadable("branch")
+            }
+            review.head = branch.head
+            if !snapshot.hasRemote { review.blockers = [.noRemote, .notIntegrated] } else {
+                review.blockers = try await mergeBlockers(item, branch, snapshot)
+            }
+            review.canDeleteBranch = review.isAllowed
+        } catch { review.blockers = [.changedOnDisk] }
         return review
     }
 
@@ -52,13 +70,17 @@ extension GitReader {
         _ entry: WorktreeEntry, _ item: WorkItem, _ snapshot: GitSnapshot
     ) async throws -> [CloseBlocker] {
         guard snapshot.hasRemote else { return [.noRemote, .notIntegrated] }
-        let history = history(of: item.repository, snapshot, cache: PatchCache())
         guard let name = entry.branch else {
-            let count = try await history.commitsOnNoRemote(entry.head)
+            let count = try await history(of: item.repository, snapshot, cache: PatchCache()).commitsOnNoRemote(entry.head)
             return count > 0 ? [.unpushed(count)] : []
         }
         guard let branch = snapshot.local(name), branch.head == entry.head else { throw GitProblem.unreadable("branch") }
+        return try await mergeBlockers(item, branch, snapshot)
+    }
+
+    func mergeBlockers(_ item: WorkItem, _ branch: GitRef, _ snapshot: GitSnapshot) async throws -> [CloseBlocker] {
         if hasMergeProof(item, branch, snapshot) { return [] }
+        let history = history(of: item.repository, snapshot, cache: PatchCache())
         var blockers: [CloseBlocker] = []
         if try await history.integrations(of: [branch])[branch.fullName] != .integrated { blockers.append(.notIntegrated) }
         let count = try await history.unpushed(branch)

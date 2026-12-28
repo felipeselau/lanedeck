@@ -28,18 +28,38 @@ public struct LaneStore: Sendable {
         }
     }
 
-    public func tidy() async {
+    public func tidy(with reader: GitReader?) async {
+        let branches = await branchesLeft(with: reader)
         await DiskPath.offCooperativePool {
             guard DiskPath.exists(root), let lock = try? lock() else { return }
             defer { lock.release() }
             for name in names() where name.hasSuffix(Self.leaving) { Self.erase(root + "/" + name) }
-            for lane in records() { try? settle(lane) }
+            for lane in records() { try? settle(lane, branches[lane.id]) }
             for lane in records() where lane.hasExpired(at: now()) { try? remove(lane.id) }
         }
     }
 
-    private func settle(_ lane: KeptLane) throws {
+    private func branchesLeft(with reader: GitReader?) async -> [UUID: Bool] {
+        guard let reader else { return [:] }
+        var found: [UUID: Bool] = [:]
+        for lane in records() where !lane.hasFolder && lane.state == .prepared {
+            let result = try? await reader.runner.run(
+                ["for-each-ref", "--format=%(objectname)", GitRef.heads + lane.branch], in: lane.repository.commonDirectory
+            )
+            if let result, result.succeeded { found[lane.id] = !result.output.isEmpty }
+        }
+        return found
+    }
+
+    private func settle(_ lane: KeptLane, _ hasBranch: Bool?) throws {
         guard lane.state == .copying || lane.state == .prepared else { return }
+        guard lane.hasFolder else {
+            if lane.state == .copying || hasBranch == true { return try remove(lane.id) }
+            guard hasBranch == false else { return }
+            var lane = lane
+            lane.state = .closed
+            return try save(lane)
+        }
         if lane.state == .copying ? DiskPath.exists(lane.path + "/.git") : isIntact(lane) { return try remove(lane.id) }
         var lane = lane
         lane.state = DiskPath.exists(lane.path) ? .interrupted : .closed

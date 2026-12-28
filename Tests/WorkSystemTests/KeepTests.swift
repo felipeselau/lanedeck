@@ -3,7 +3,7 @@ import Testing
 import WorkCore
 @testable import WorkSystem
 
-private func picture(of folder: String) throws -> [String: String] {
+func picture(of folder: String) throws -> [String: String] {
     var found: [String: String] = [:]
     for case let name as String in try #require(FileManager.default.enumerator(atPath: folder)) where name != ".git" {
         let path = folder + "/" + name
@@ -20,7 +20,7 @@ private func picture(of folder: String) throws -> [String: String] {
     return found
 }
 
-private extension GitSandbox {
+extension GitSandbox {
     func furnished(_ branch: String = "topic", folder: String? = nil) throws -> String {
         let path = try merged(branch, folder: folder)
         try write("secret", to: path + "/.env")
@@ -48,15 +48,23 @@ private extension GitSandbox {
         LaneRestorer(reader: reader ?? self.reader, store: store ?? self.store)
     }
 
-    func close(_ path: String, _ store: LaneStore? = nil, reader: GitReader? = nil) async throws -> WorktreeCloser.Outcome {
-        let item = try await item(path)
+    func close(_ path: String, _ store: LaneStore? = nil, reader: GitReader? = nil, branch: Bool = false) async throws -> WorktreeCloser.Outcome {
+        let item = try await item(path, remote: proof())
         let review = await self.reader.reviewClose(of: item)
         try #require(review.isAllowed)
-        return await closer(store, reader: reader).close(item, confirmed: review)
+        return await closer(store, reader: reader).close(item, confirmed: review, removingBranch: branch)
+    }
+
+    func proof(_ branch: String = "topic") throws -> RemoteBranch? {
+        guard try git(["log", "-1", "--format=%s", "main"], in: app) == "Squashed" else { return nil }
+        return RemoteBranch(pullRequest: PullRequest(
+            number: 1, title: "", url: URL(string: "https://github.com/o/r/pull/1")!, state: .merged,
+            head: try git(["rev-parse", branch], in: app), base: "main"
+        ))
     }
 
     func closed(_ path: String) async throws -> KeptLane {
-        #expect(try await close(path) == .closed)
+        #expect(try await close(path) == .closed(.untouched))
         #expect(!DiskPath.exists(path))
         return try #require(await store.lanes().first { $0.path == path })
     }
@@ -116,7 +124,7 @@ private extension GitSandbox {
         #expect(review.left.map(\.path) == [".venv", "node_modules"])
         #expect(review.left.map(\.recipe) == ["pyvenv.cfg", "package.json"])
         #expect(review.kept.map(\.path) == ["package.json", ".build", "target"])
-        #expect(await box.closer().close(item, confirmed: review) == .closed)
+        #expect(await box.closer().close(item, confirmed: review) == .closed(.untouched))
         let lane = try #require(await box.store.lanes().first)
         #expect(lane.left.count == 2)
         #expect(await box.restorer().restore(lane.id, confirmed: RestorePlan()) == nil)
@@ -135,7 +143,7 @@ private extension GitSandbox {
     @Test func ordinaryCommandsOnly() async throws {
         let path = try box.furnished()
         let reader = try box.wrapper("")
-        #expect(try await box.close(path, reader: reader) == .closed)
+        #expect(try await box.close(path, reader: reader) == .closed(.untouched))
         let lane = try #require(await box.store.lanes().first)
         #expect(await box.restorer(reader: reader).restore(lane.id, confirmed: RestorePlan()) == nil)
         let changing = box.calls.filter { $0.contains("worktree remove") || $0.contains("worktree add") }
@@ -214,7 +222,7 @@ private extension GitSandbox {
         #expect(await store.lanes().isEmpty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: store.root) == ["lock"])
         for number in 0..<12 { try FileManager.default.removeItem(atPath: path + "/data/block\(number)") }
-        #expect(try await box.close(path, store) == .closed)
+        #expect(try await box.close(path, store) == .closed(.untouched))
         let lane = try #require(await store.lanes().first)
         #expect(await box.restorer(store).restore(lane.id, confirmed: RestorePlan()) == nil)
         #expect(try picture(of: path) == before)
@@ -249,7 +257,7 @@ private extension GitSandbox {
         }
         let outcome = try await box.close(path, store)
         if stage == .copying {
-            #expect(outcome == .closed)
+            #expect(outcome == .closed(.untouched))
             let lane = try #require(await store.lanes().first)
             #expect(DiskPath.text(store.files(lane.id) + "/.env") == "SECRET")
         } else {
@@ -301,17 +309,17 @@ private extension GitSandbox {
         let lane = try #require(await box.store.lanes().first)
         #expect(lane.state == .interrupted)
         #expect(DiskPath.text(box.store.files(lane.id) + "/.env") == "secret")
-        await box.store.tidy()
+        await box.store.tidy(with: box.reader)
         #expect(box.saved.count == 1)
     }
 
     @Test(arguments: [KeepStage.copying, .copied, .prepared, .reviewed])
     func stoppingBeforeTheRemovalLeavesTheFolderAndNoRecordAfterTheNextStart(_ stage: KeepStage) async throws {
-        #expect(try await box.close(path, box.store(stoppingAt: stage)) != .closed)
+        #expect(try await box.close(path, box.store(stoppingAt: stage)) != .closed(.untouched))
         try isUntouched()
         #expect(box.saved.count == 1)
         #expect(await box.store.lanes().isEmpty)
-        await box.store.tidy()
+        await box.store.tidy(with: box.reader)
         #expect(box.saved.isEmpty)
         try isUntouched()
     }
@@ -319,7 +327,7 @@ private extension GitSandbox {
     @Test func stoppingRightAfterTheRemovalKeepsTheCopy() async throws {
         #expect(try await box.close(path, box.store(stoppingAt: .removed)) == .interrupted)
         #expect(!DiskPath.exists(path))
-        await box.store.tidy()
+        await box.store.tidy(with: box.reader)
         let lane = try #require(await box.store.lanes().first)
         #expect(lane.state == .closed)
         #expect(await box.restorer().restore(lane.id, confirmed: RestorePlan()) == nil)
@@ -329,14 +337,14 @@ private extension GitSandbox {
     @Test func aHalfRemovedFolderFoundAtStartKeepsTheCopy() async throws {
         _ = try await box.close(path, box.store(stoppingAt: .reviewed))
         try FileManager.default.removeItem(atPath: path + "/.env")
-        await box.store.tidy()
+        await box.store.tidy(with: box.reader)
         #expect(await box.store.lanes().map(\.state) == [.interrupted])
     }
 
     @Test func aFolderThatVanishedDuringTheCopyKeepsWhatWasCopied() async throws {
         _ = try await box.close(path, box.store(stoppingAt: .copied))
         try FileManager.default.removeItem(atPath: path)
-        await box.store.tidy()
+        await box.store.tidy(with: box.reader)
         let lane = try #require(await box.store.lanes().first)
         #expect(await box.restorer().review(lane) == .failure(.copyIncomplete))
         #expect(DiskPath.text(box.store.files(lane.id) + "/.env") == "secret")
@@ -403,6 +411,7 @@ private extension GitSandbox {
     @Test func aCommitThatNoLongerExists() async throws {
         var lost = lane
         lost.head = String(repeating: "c", count: 40)
+        try box.git(["branch", "-D", "topic"], in: box.app)
         #expect(await box.restorer().review(lost) == .failure(.commitMissing))
     }
 
@@ -419,7 +428,7 @@ private extension GitSandbox {
     @Test(arguments: [KeepStage.restoring, .added, .filled])
     func aRestoreThatStoppedCanContinue(_ stage: KeepStage) async throws {
         #expect(await box.restorer(box.store(stoppingAt: stage)).restore(lane.id, confirmed: RestorePlan()) != nil)
-        await box.store.tidy()
+        await box.store.tidy(with: box.reader)
         let stopped = try #require(await box.store.lanes().first)
         #expect(stopped.state == .restoring)
         if stage == .added {
@@ -460,19 +469,19 @@ private extension GitSandbox {
         var later = box.store
         let date = lane.date
         later.now = { date.addingTimeInterval(30 * 86400 - 1) }
-        await later.tidy()
+        await later.tidy(with: box.reader)
         #expect(box.saved.count == 1)
         later.now = { date.addingTimeInterval(30 * 86400) }
         let lock = try box.store.lock()
-        await later.tidy()
+        await later.tidy(with: box.reader)
         #expect(box.saved.count == 1)
         lock.release()
         #expect(await box.restorer(box.store(stoppingAt: .added)).restore(lane.id, confirmed: RestorePlan()) != nil)
-        await later.tidy()
+        await later.tidy(with: box.reader)
         #expect(box.saved.count == 1)
         #expect(await box.store.erase(lane.id) == .busy)
         #expect(await box.restorer().restore(lane.id, confirmed: RestorePlan(isContinuing: true)) == nil)
-        await later.tidy()
+        await later.tidy(with: box.reader)
         #expect(box.saved.isEmpty)
         #expect(DiskPath.text(path + "/.env") == "secret")
     }

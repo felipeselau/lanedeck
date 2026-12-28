@@ -15,7 +15,7 @@ protocol WorkSource: Sendable {
     func usage(ofSession id: String) async -> SessionUsage?
     func open(_ agent: AgentPresence) async -> Bool
     func reviewClose(of item: WorkItem) async -> CloseReview
-    func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome
+    func close(_ item: WorkItem, confirmed review: CloseReview, removingBranch: Bool) async -> WorktreeCloser.Outcome
     func keptLanes() async -> [KeptLane]
     func tidyLanes() async
     func erase(_ lane: KeptLane) async -> KeepProblem?
@@ -79,14 +79,14 @@ struct MacSource: WorkSource {
         return await git.reviewClose(of: item)
     }
 
-    func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome {
+    func close(_ item: WorkItem, confirmed review: CloseReview, removingBranch: Bool) async -> WorktreeCloser.Outcome {
         guard let git else { return .refused(review) }
-        return await WorktreeCloser(reader: git, store: store).close(item, confirmed: review)
+        return await WorktreeCloser(reader: git, store: store).close(item, confirmed: review, removingBranch: removingBranch)
     }
 
     func keptLanes() async -> [KeptLane] { await store.lanes() }
 
-    func tidyLanes() async { await store.tidy() }
+    func tidyLanes() async { await store.tidy(with: git) }
 
     func erase(_ lane: KeptLane) async -> KeepProblem? { await store.erase(lane.id) }
 

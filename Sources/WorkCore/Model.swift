@@ -100,15 +100,18 @@ public struct RepositoryState: Equatable, Sendable {
     public var hasRemote: Bool
     public var github: GitHubSlug?
     public var branches: [BranchState]
+    public var merged: [BranchState]
 
     public init(
-        repository: Repository, defaultBranch: String?, hasRemote: Bool, github: GitHubSlug? = nil, branches: [BranchState]
+        repository: Repository, defaultBranch: String?, hasRemote: Bool, github: GitHubSlug? = nil, branches: [BranchState],
+        merged: [BranchState] = []
     ) {
         self.repository = repository
         self.defaultBranch = defaultBranch
         self.hasRemote = hasRemote
         self.github = github
         self.branches = branches
+        self.merged = merged
     }
 }
 

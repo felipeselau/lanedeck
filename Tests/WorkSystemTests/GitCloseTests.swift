@@ -35,7 +35,7 @@ private func refuses(
         ])
         #expect(review.left.isEmpty)
         try box.write("more", to: path + "/node_modules/b/later.js")
-        #expect(await WorktreeCloser(reader: reader, store: box.store).close(item, confirmed: review) == .closed)
+        #expect(await WorktreeCloser(reader: reader, store: box.store).close(item, confirmed: review) == .closed(.untouched))
         #expect(!DiskPath.exists(path))
         #expect(try box.git(["rev-parse", "ação/dois"], in: box.app) == item.branch.head)
         let removals = box.calls.filter { $0.contains("worktree remove") }
@@ -77,7 +77,7 @@ private func refuses(
         try box.git(["branch", "topic"], in: box.app)
         let state = try await box.reader.state(of: box.repository)
         let item = WorkItem(repository: box.repository, branch: try #require(state.branch("topic")))
-        try await refuses(box, item, with: [.noWorktree])
+        try await refuses(box, item, with: [.notIntegrated])
     }
 
     @Test func mainWorktree() async throws {
@@ -163,7 +163,7 @@ private func refuses(
             let reader = try box.wrapper("case \"$*\" in *'\(command)'*) exit 1;; esac")
             let review = await reader.reviewClose(of: item)
             #expect(review.blockers.contains(.changedOnDisk), "\(command)")
-            #expect(await WorktreeCloser(reader: reader, store: box.store).close(item, confirmed: innocent) != .closed)
+            #expect(await WorktreeCloser(reader: reader, store: box.store).close(item, confirmed: innocent) != .closed(.untouched))
             #expect(DiskPath.exists(path + "/feature.txt"))
         }
     }
@@ -263,7 +263,7 @@ private func refuses(
         let outcome = await WorktreeCloser(reader: box.reader, store: box.store).close(item, confirmed: review)
         chmod(path + "/data/closed", 0o755)
         #expect(review.blockers.contains(.changedOnDisk))
-        #expect(outcome != .closed)
+        #expect(outcome != .closed(.untouched))
         #expect(DiskPath.exists(path + "/data/closed/file"))
     }
 

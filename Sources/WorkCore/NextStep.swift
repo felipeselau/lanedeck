@@ -58,6 +58,11 @@ extension WorkItem {
 
     public var isIntegrated: Bool { !branch.isDefault && (branch.integration == .integrated || hasMergeProof) }
 
+    public var isReadyToClean: Bool {
+        guard isIntegrated, hasRemote, branch.name != nil else { return false }
+        return branch.worktree == nil ? unpushed == 0 : nextStep == .close
+    }
+
     public var unpushed: Int { hasMergeProof ? 0 : branch.unpushed }
 
     public var agentUsage: SessionUsage? {

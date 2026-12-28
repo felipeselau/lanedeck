@@ -1,7 +1,6 @@
 import Foundation
 
 public enum CloseBlocker: Hashable, Sendable {
-    case noWorktree
     case mainWorktree
     case locked
     case detached
@@ -39,6 +38,7 @@ public struct CloseReview: Equatable, Sendable {
     public var blockers: [CloseBlocker]
     public var ignored: [IgnoredEntry]
     public var limits: [KeepLimit]
+    public var canDeleteBranch = false
 
     public init(
         path: String, branch: String?, head: String, blockers: [CloseBlocker], ignored: [IgnoredEntry], limits: [KeepLimit] = []
@@ -50,6 +50,8 @@ public struct CloseReview: Equatable, Sendable {
         self.ignored = ignored
         self.limits = limits
     }
+
+    public var hasFolder: Bool { !path.isEmpty }
 
     public var isAllowed: Bool { blockers.isEmpty }
 

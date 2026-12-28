@@ -36,7 +36,8 @@ public struct GitReader: Sendable {
         let loose = snapshot.locals.filter { !open.contains($0.name) && $0.name != snapshot.defaultBranch }
         let listed = snapshot.locals.filter { open.contains($0.name) } + loose.filter { $0.date >= recent }
             + (try await history.withLocalCommits(among: loose.filter { $0.date < recent }))
-        let integrations = try await history.integrations(of: listed)
+        let forgotten = try await merged(among: loose.filter { branch in !listed.contains { $0.name == branch.name } }, snapshot, repository)
+        let integrations = try await history.integrations(of: listed + forgotten)
         let shown = listed.filter { open.contains($0.name) || integrations[$0.fullName] != .integrated }
         let unpushed = try await withThrowingTaskGroup(of: (String, Int).self) { group in
             for branch in shown { group.addTask { (branch.fullName, try await history.unpushed(branch)) } }
@@ -69,10 +70,21 @@ public struct GitReader: Sendable {
             }
         }
         branches += shown.filter { !open.contains($0.name) }.map { state($0, nil) }
+        let merged = (listed + forgotten).filter {
+            !open.contains($0.name) && integrations[$0.fullName] == .integrated && $0.target.isEmpty && !isInUse($0.name, in: snapshot)
+        }
         return RepositoryState(
             repository: repository, defaultBranch: snapshot.defaultBranch, hasRemote: snapshot.hasRemote,
-            github: snapshot.github, branches: branches
+            github: snapshot.github, branches: branches, merged: merged.map { state($0, nil) }
         )
+    }
+
+    private func merged(among branches: [GitRef], _ snapshot: GitSnapshot, _ repository: Repository) async throws -> [GitRef] {
+        guard !branches.isEmpty, let base = snapshot.remoteDefault else { return [] }
+        let names = Set(try await runner.read(
+            ["for-each-ref", "--format=%(refname)", "--merged=" + base.head, "refs/heads"], in: repository.commonDirectory
+        ).lines)
+        return Array(branches.filter { names.contains($0.fullName) }.sorted { $0.date > $1.date }.prefix(100))
     }
 
     func history(of repository: Repository, _ snapshot: GitSnapshot, cache: PatchCache? = nil) -> GitHistory {

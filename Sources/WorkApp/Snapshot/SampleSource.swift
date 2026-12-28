@@ -14,7 +14,7 @@ final class SampleSource: WorkSource, @unchecked Sendable {
     var problem: GitHubReader.Problem?
     var reviews: [CloseReview]
     var stopOutcome = ServerStopper.Outcome.stopped
-    var closeOutcome = WorktreeCloser.Outcome.closed
+    var closeOutcome = WorktreeCloser.Outcome.closed(.untouched)
     var beforeAgents: (@Sendable () async -> Void)?
     var beforeReview: (@Sendable (WorkItem) async -> Void)?
     var beforeState: (@Sendable (Repository) async -> Void)?
@@ -82,8 +82,8 @@ final class SampleSource: WorkSource, @unchecked Sendable {
         return reviews.removeFirst()
     }
 
-    func close(_ item: WorkItem, confirmed review: CloseReview) async -> WorktreeCloser.Outcome {
-        log.append("close")
+    func close(_ item: WorkItem, confirmed review: CloseReview, removingBranch: Bool) async -> WorktreeCloser.Outcome {
+        log.append(removingBranch ? "close with branch" : "close")
         return closeOutcome
     }
 

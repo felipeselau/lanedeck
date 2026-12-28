@@ -546,7 +546,7 @@ final class WorkModel {
                 return
             }
         }
-        switch await source.close(request.item, confirmed: request.review) {
+        switch await source.close(request.item, confirmed: request.review, removingBranch: false) {
         case .closed:
             notice = .closed(request.item.branch.name ?? request.item.repository.name)
             page = .list

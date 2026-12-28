@@ -148,7 +148,6 @@ enum StepText {
 
     static func blocker(_ blocker: CloseBlocker) -> String {
         switch blocker {
-        case .noWorktree: L("This branch has no folder of its own.")
         case .mainWorktree: L("This is the repository's main folder. It is never removed.")
         case .locked: L("The worktree is locked in Git.")
         case .detached: L("The folder is not on a branch, so its commits could be lost.")

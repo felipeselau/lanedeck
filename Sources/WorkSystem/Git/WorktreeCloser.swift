@@ -11,16 +11,17 @@ public struct WorktreeCloser: Sendable {
     }
 
     public enum Outcome: Equatable, Sendable {
-        case closed
+        case closed(BranchFate)
         case refused(CloseReview)
         case notKept(KeepProblem)
         case interrupted
         case failed(String)
     }
 
-    public func close(_ item: WorkItem, confirmed review: CloseReview) async -> Outcome {
+    public func close(_ item: WorkItem, confirmed review: CloseReview, removingBranch: Bool = false) async -> Outcome {
         let fresh = await reader.inspect(item)
-        guard fresh.isAllowed, Self.withoutSizes(fresh) == Self.withoutSizes(review), let branch = fresh.branch else {
+        guard fresh.isAllowed, Self.withoutSizes(fresh) == Self.withoutSizes(review), let branch = fresh.branch,
+              fresh.hasFolder || (removingBranch && fresh.canDeleteBranch) else {
             return .refused(await reader.measured(fresh))
         }
         var lane = KeptLane(
@@ -31,7 +32,7 @@ public struct WorktreeCloser: Sendable {
             let lock = try store.lock()
             defer { lock.release() }
             do {
-                let original = try await keep(&lane)
+                let original = try await keep(&lane, withBranch: removingBranch && fresh.canDeleteBranch)
                 guard Self.withoutSizes(await reader.inspect(item)) == Self.withoutSizes(fresh) else { throw KeepProblem.changed }
                 try store.pause(.reviewed)
                 guard try await read(lane, at: lane.path) == original else { throw KeepProblem.changed }
@@ -41,13 +42,38 @@ public struct WorktreeCloser: Sendable {
                 try? store.remove(lane.id)
                 throw error
             }
-            return await remove(&lane)
+            guard lane.hasFolder else { return await removeBranch(&lane, item) }
+            if let stopped = await removeFolder(&lane) { return stopped }
+            var fate = BranchFate.untouched
+            if lane.losesBranch {
+                fate = await keeper.delete(lane, item)
+            } else if removingBranch {
+                fate = .kept(fresh.canDeleteBranch ? .notSaved : .inUse)
+            }
+            lane.state = .closed
+            lane.losesBranch = fate == .deleted
+            try? store.save(lane)
+            return .closed(fate)
         } catch {
             return .notKept(LaneStore.problem(error))
         }
     }
 
-    private func keep(_ lane: inout KeptLane) async throws -> FileTree {
+    private var keeper: BranchKeeper { BranchKeeper(reader: reader, store: store) }
+
+    private func removeBranch(_ lane: inout KeptLane, _ item: WorkItem) async -> Outcome {
+        let fate = await keeper.delete(lane, item)
+        if (try? store.pause(.removed)) == nil { return .interrupted }
+        guard fate == .deleted else {
+            try? store.remove(lane.id)
+            return .closed(fate)
+        }
+        lane.state = .closed
+        try? store.save(lane)
+        return .closed(fate)
+    }
+
+    private func keep(_ lane: inout KeptLane, withBranch: Bool) async throws -> FileTree {
         try store.open(lane)
         try store.pause(.copying)
         let original = try await read(lane, at: lane.path)
@@ -59,6 +85,14 @@ public struct WorktreeCloser: Sendable {
         guard try await read(lane, at: target).entries == original.entries else { throw KeepProblem.changed }
         try store.save(original, of: lane.id)
         lane.bytes = original.bytes
+        if withBranch {
+            do {
+                try await keeper.save(&lane)
+                lane.losesBranch = true
+            } catch {
+                guard lane.hasFolder else { throw error }
+            }
+        }
         lane.isComplete = true
         lane.state = .prepared
         sync_volume_np(store.root, SYNC_VOLUME_FULLSYNC | SYNC_VOLUME_WAIT)
@@ -72,14 +106,10 @@ public struct WorktreeCloser: Sendable {
         return try await DiskPath.offCooperativePool { Result { try FileTree.read(tops, in: root) } }.get()
     }
 
-    private func remove(_ lane: inout KeptLane) async -> Outcome {
+    private func removeFolder(_ lane: inout KeptLane) async -> Outcome? {
         let result = try? await reader.runner.run(["worktree", "remove", lane.path], in: lane.repository.commonDirectory, timeout: 900)
         if (try? store.pause(.removed)) == nil { return .interrupted }
-        if result?.succeeded == true {
-            lane.state = .closed
-            try? store.save(lane)
-            return .closed
-        }
+        if result?.succeeded == true { return nil }
         if store.isIntact(lane) {
             try? store.remove(lane.id)
             let message = result?.errorText.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

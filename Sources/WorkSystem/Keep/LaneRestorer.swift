@@ -33,7 +33,8 @@ public struct LaneRestorer: Sendable {
                 }
             }
             try store.pause(.added)
-            try await fill(lane, with: known)
+            try await keeper.bringSettings(lane)
+            if lane.hasFolder { try await fill(lane, with: known) }
             try store.pause(.filled)
             lane.state = .restored
             try store.save(lane)
@@ -41,10 +42,20 @@ public struct LaneRestorer: Sendable {
         } catch { return Self.problem(error) }
     }
 
+    private var keeper: BranchKeeper { BranchKeeper(reader: reader, store: store) }
+
     private func plan(_ lane: KeptLane) async throws -> RestorePlan {
         guard lane.isComplete else { throw RestoreProblem.copyIncomplete }
         guard GitFolder.isStore(lane.repository.commonDirectory) else { throw RestoreProblem.repositoryMissing }
         let snapshot = try await GitSnapshot.read(lane.repository, with: reader.runner)
+        guard lane.hasFolder else {
+            guard let branch = snapshot.local(lane.branch) else {
+                guard try await keeper.hasCommits(lane) else { throw RestoreProblem.commitMissing }
+                return RestorePlan(recreatesBranch: true)
+            }
+            guard branch.head == lane.head else { throw RestoreProblem.branchMoved }
+            return RestorePlan(isContinuing: true)
+        }
         let there = snapshot.worktrees.first { $0.path == lane.path }
         if lane.state == .restoring, let there, there.branch == lane.branch, there.head == lane.head, !there.isLocked, !there.isPrunable,
            reader.isPresent(there, in: lane.repository), try await isCheckedOut(there) {
@@ -54,9 +65,10 @@ public struct LaneRestorer: Sendable {
             throw RestoreProblem.branchInUse(holder.path)
         }
         guard isFree(lane.path), there == nil || there.map({ isLeftover($0, of: lane) }) == true else { throw RestoreProblem.pathTaken }
-        let kind = try await reader.runner.run(["cat-file", "-e", lane.head + "^{commit}"], in: lane.repository.commonDirectory)
-        guard kind.succeeded else { throw RestoreProblem.commitMissing }
-        guard let branch = snapshot.local(lane.branch) else { return RestorePlan(recreatesBranch: true) }
+        guard let branch = snapshot.local(lane.branch) else {
+            guard try await keeper.hasCommits(lane) else { throw RestoreProblem.commitMissing }
+            return RestorePlan(recreatesBranch: true)
+        }
         guard branch.head == lane.head else { throw RestoreProblem.branchMoved }
         return RestorePlan()
     }
@@ -92,6 +104,8 @@ public struct LaneRestorer: Sendable {
     }
 
     private func add(_ lane: KeptLane, recreating: Bool) async throws {
+        if recreating { try await keeper.bringCommits(lane) }
+        guard lane.hasFolder else { return try await keeper.makeBranch(lane) }
         let listed = try await GitSnapshot.read(lane.repository, with: reader.runner).worktrees
         if listed.contains(where: { $0.path == lane.path && isLeftover($0, of: lane) }) {
             _ = try await reader.runner.read(["worktree", "remove", lane.path], in: lane.repository.commonDirectory)

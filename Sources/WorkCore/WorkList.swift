@@ -24,7 +24,7 @@ public enum WorkList {
         let owned = grouped(servers, by: \.workingDirectory)
         let present = grouped(agents.sorted { $0.rank < $1.rank }, by: \.workingDirectory)
         return states.map { state in
-            let items = state.branches.map { branch in
+            func item(_ branch: BranchState) -> WorkItem {
                 WorkItem(
                     repository: state.repository, github: state.github, defaultBranch: state.defaultBranch,
                     hasRemote: state.hasRemote, branch: branch,
@@ -32,13 +32,14 @@ public enum WorkList {
                     servers: branch.worktree.flatMap { owned[$0.path] } ?? [],
                     agents: branch.worktree.flatMap { present[$0.path] } ?? []
                 )
-            }.sorted(by: precedes)
+            }
+            let items = state.branches.map(item).sorted(by: precedes)
             return RepositoryGroup(
                 repository: state.repository, attention: items.filter { $0.section == .attention },
                 current: items.filter { isInProgress($0) && $0.section != .attention && !$0.isInactive(at: now) },
                 quiet: items.filter { isQuiet($0) && !$0.isInactive(at: now) },
                 inactive: items.filter { (isInProgress($0) || isQuiet($0)) && $0.isInactive(at: now) },
-                lastActivity: items.map(\.lastActivity).max() ?? .distantPast
+                ready: (items + state.merged.map(item)).filter(\.isReadyToClean), lastActivity: items.map(\.lastActivity).max() ?? .distantPast
             )
         }.sorted(by: RepositoryGroup.precedes)
     }

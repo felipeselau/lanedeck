@@ -6,18 +6,20 @@ public struct RepositoryGroup: Equatable, Sendable, Identifiable {
     public var current: [WorkItem]
     public var quiet: [WorkItem]
     public var inactive: [WorkItem]
+    public var ready: [WorkItem]
     public var isReadable: Bool
     public var lastActivity: Date
 
     public init(
         repository: Repository, attention: [WorkItem] = [], current: [WorkItem] = [], quiet: [WorkItem] = [],
-        inactive: [WorkItem] = [], isReadable: Bool = true, lastActivity: Date = .distantPast
+        inactive: [WorkItem] = [], ready: [WorkItem] = [], isReadable: Bool = true, lastActivity: Date = .distantPast
     ) {
         self.repository = repository
         self.attention = attention
         self.current = current
         self.quiet = quiet
         self.inactive = inactive
+        self.ready = ready
         self.isReadable = isReadable
         self.lastActivity = lastActivity
     }

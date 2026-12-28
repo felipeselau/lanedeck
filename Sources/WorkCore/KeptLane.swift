@@ -28,6 +28,28 @@ public enum RestoreProblem: Error, Equatable, Sendable {
     case other(String)
 }
 
+public enum BranchKeep: Equatable, Sendable {
+    case inUse
+    case changed
+    case notSaved
+}
+
+public enum BranchFate: Equatable, Sendable {
+    case untouched
+    case deleted
+    case kept(BranchKeep)
+}
+
+public struct BranchSetting: Codable, Equatable, Sendable {
+    public var key: String
+    public var value: String
+
+    public init(key: String, value: String) {
+        self.key = key
+        self.value = value
+    }
+}
+
 public struct RestorePlan: Equatable, Sendable {
     public var recreatesBranch: Bool
     public var isContinuing: Bool
@@ -55,6 +77,9 @@ public struct KeptLane: Codable, Equatable, Sendable, Identifiable {
     public var bytes: UInt64
     public var limits: [KeepLimit]
     public var isComplete: Bool
+    public var bundle: String?
+    public var upstream: [BranchSetting] = []
+    public var losesBranch = false
 
     public init(
         id: UUID = UUID(), state: State, repository: Repository, path: String, branch: String, head: String, date: Date,
@@ -73,6 +98,8 @@ public struct KeptLane: Codable, Equatable, Sendable, Identifiable {
         self.limits = limits
         self.isComplete = isComplete
     }
+
+    public var hasFolder: Bool { !path.isEmpty }
 
     public var expiry: Date { date.addingTimeInterval(Self.lifetime) }
 
