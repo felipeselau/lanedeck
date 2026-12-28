@@ -9,6 +9,7 @@ enum Snapshot {
         var prepare: (WorkModel, SampleSource) async -> Void = { _, _ in }
         var loads = true
         var isSettings = false
+        var newVersion: String?
     }
 
     private static let scenes = [
@@ -139,6 +140,9 @@ enum Snapshot {
             await model.refreshActivity()
             model.tab = .servers
         },
+        Scene(name: "welcome") { model, _ in model.isWelcoming = true },
+        Scene(name: "welcome-loading", prepare: { model, _ in model.isWelcoming = true }, loads: false),
+        Scene(name: "new-version", newVersion: "1.2.0"),
         Scene(name: "loading", loads: false),
         Scene(name: "settings", isSettings: true),
     ]
@@ -176,12 +180,14 @@ enum Snapshot {
         let model = WorkModel(source: source, preferences: Preferences(store: store), clock: { SampleWork.now }, calendar: SampleWork.calendar)
         if scene.loads { await model.refresh(everything: true) }
         await scene.prepare(model, source)
+        model.preferences.latestVersion = scene.newVersion
+        let companions = Companions(notifier: Notifier(isRehearsal: true), updates: AppUpdate(preferences: model.preferences, current: "1.0"))
         let isDark = look == .darkAqua
         let content = Group {
             if scene.isSettings {
-                SettingsView(model: model, login: LoginItem(isRehearsal: true), addFolder: {}, height: 940)
+                SettingsView(model: model, login: LoginItem(isRehearsal: true), companions: companions, addFolder: {}, height: 1560)
             } else {
-                PanelView(model: model, actions: PanelActions(), now: SampleWork.now)
+                PanelView(model: model, companions: companions, actions: PanelActions(), now: SampleWork.now)
                     .background(isDark ? Color(white: 0.16) : Color(white: 0.965))
             }
         }

@@ -25,3 +25,5 @@
 - **Close**: stop the item's servers and remove its linked worktree. The panel calls it "Remove folder", in Portuguese "Remover pasta". The branch itself stays in the repository.
 - **Blocker**: a fact that makes closing impossible.
 - **Close review**: everything found about a worktree just before closing, shown to the person and checked again before acting.
+- **Notification**: a macOS notice about an agent that started waiting, an agent that stopped working, or checks that failed. Each kind is off until the person turns it on. Not the same as the panel's own notice bar.
+- **Introduction**: the page shown the first time the panel opens. It can be opened again from Settings.

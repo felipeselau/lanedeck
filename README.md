@@ -29,6 +29,14 @@ O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura
 
 Não há telemetria, e o app não pede a permissão de Acessibilidade.
 
+## O que ele acessa na internet
+
+- O GitHub, pelo `gh`, para pull requests e checks das suas branches.
+- A lista pública de versões deste repositório, no máximo uma vez por dia, para avisar quando há versão nova. O pedido não leva nada sobre você ou seus repositórios, e o app não baixa nem instala nada. Dá para desligar nos Ajustes.
+- "Enviar opinião" abre uma issue pública no navegador, só com as versões do app e do macOS preenchidas. Nada é enviado até você confirmar lá.
+
+As notificações vêm desligadas. Quando ligadas, mostram a branch e o repositório, nunca a conversa com o agente.
+
 ## O que ele altera
 
 Só duas coisas, sempre depois de confirmação: parar um servidor e remover a pasta de uma branch integrada.
@@ -78,6 +86,14 @@ Apple has not notarised the app, so macOS blocks the first launch. To allow it, 
 - Claude Code sessions, through `claude agents --json`. From the session files in `~/.claude/projects`, only identifiers, model and token counts, never the text of conversations.
 
 There is no telemetry, and the app does not ask for the Accessibility permission.
+
+### What it reaches online
+
+- GitHub, through `gh`, for the pull requests and checks of your branches.
+- The public list of versions of this repository, at most once a day, to tell you about a new one. The request carries nothing about you or your repositories, and the app downloads and installs nothing. You can turn it off in Settings.
+- "Send Feedback" opens a public issue in your browser with only the app and macOS versions filled in. Nothing is sent until you submit it.
+
+Notifications are off at first. When on, they show the branch and the repository, never the conversation with the agent.
 
 ### What it changes
 

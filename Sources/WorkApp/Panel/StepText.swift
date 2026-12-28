@@ -11,7 +11,7 @@ enum StepText {
         case .endAgent(let kind): L("Merged, but %@ is still open here", kind.name)
         case .resolveConflicts(let count): L(count, one: "1 file with conflicts", many: "%d files with conflicts")
         case .finishOperation(let operation): operationSentence(operation)
-        case .fixChecks(let names): names.first.map { L("Checks failed: %@", $0) } ?? L("Checks failed")
+        case .fixChecks(let names): checks(names)
         case .answerReview: L("Changes requested")
         case .updateBranch: L("Conflicts with the base branch")
         case .merge: L("Ready to merge")
@@ -31,6 +31,8 @@ enum StepText {
         case .nothing: item.isIntegrated ? L("Merged") : L("Nothing pending")
         }
     }
+
+    static func checks(_ failed: [String]) -> String { failed.first.map { L("Checks failed: %@", $0) } ?? L("Checks failed") }
 
     static func facts(_ item: WorkItem) -> [String] {
         var facts: [String] = []

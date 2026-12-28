@@ -85,6 +85,24 @@ public struct GitHubReader: Sendable {
 }
 ```
 
+```swift
+public struct ReleaseReader: Sendable {
+    public init(load: Load? = nil)
+    public enum Answer: Equatable, Sendable { case latest(AppVersion), nothing, unreachable }
+    public func latest(of repository: GitHubSlug) async -> Answer
+}
+```
+
+- `ReleaseReader` is the one place that goes online without `gh`: one GET, no cookies, no cache, no token. `unreachable` means that the request never left, so it can be tried again before a day passes. Drafts, prereleases and tags that are not plain versions are `nothing`.
+- `AppUpdate` asks at most once a day, only after the introduction and only when the setting is on. It opens the release page and never downloads.
+- The repository's address is only in `Info.plist`, as `SourceRepository`.
+
+## WorkApp notifications
+
+- `AlertWatch` compares each complete reading with the one before. What was already so in the first reading is never told, so reopening the app repeats nothing. An incomplete reading of agents is skipped.
+- One notification per agent, replaced when its state changes and taken away when it is no longer waiting. Failed checks are told once per commit.
+- `Notifier` is the only user of `UNUserNotificationCenter`. It asks for permission only when a kind is turned on, and shows branch, repository and state, nothing else.
+
 ## WorkCore decisions
 
 ```swift

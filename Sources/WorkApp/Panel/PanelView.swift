@@ -7,6 +7,7 @@ struct PanelActions {
     var chooseFolder: () -> Void = {}
     var includePersonalFolders: () -> Void = {}
     var settings: () -> Void = {}
+    var start: () -> Void = {}
     var quit: () -> Void = {}
 
     enum Destination { case editor, terminal }
@@ -15,19 +16,25 @@ struct PanelActions {
 struct PanelView: View {
     static let width: CGFloat = 380
     let model: WorkModel
+    let companions: Companions
     let actions: PanelActions
     var now: Date?
 
     var body: some View {
         VStack(spacing: 0) {
-            switch model.page {
-            case .list: list
-            case .reviewing(let item): ReviewingPage(item: item, cancel: model.cancelClose)
-            case .close(let request): ClosePage(request: request, model: model)
-            }
+            if model.isWelcoming { WelcomePage(model: model, companions: companions, actions: actions) } else { page }
         }
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch model.page {
+        case .list: list
+        case .reviewing(let item): ReviewingPage(item: item, cancel: model.cancelClose)
+        case .close(let request): ClosePage(request: request, model: model)
+        }
     }
 
     @ViewBuilder
@@ -45,6 +52,7 @@ struct PanelView: View {
             EmptyPage(symbol: "shippingbox", title: L("Git was not found"), detail: L("Install Apple's Command Line Tools or Homebrew's Git, then open {app} again."))
         }
         PanelFooter(model: model)
+        UpdateBar(updates: companions.updates, visit: actions.visit)
     }
 }
 
@@ -74,6 +82,7 @@ private struct PanelHeader: View {
             Menu {
                 Button(L("Refresh")) { Task { await model.refresh(everything: true) } }.keyboardShortcut("r")
                 Button(L("Settings…"), action: actions.settings).keyboardShortcut(",")
+                if let page = Feedback.page() { Button(L("Send Feedback…")) { actions.visit(page) } }
                 Divider()
                 Button(L("Quit {app}"), action: actions.quit).keyboardShortcut("q")
             } label: {

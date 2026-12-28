@@ -7,10 +7,12 @@ final class PanelController: NSObject, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private let actions: PanelActions
+    private let companions: Companions
     private var live: Task<Void, Never>?
     private let rest = RestSchedule()
 
-    init(model: WorkModel, actions: PanelActions) {
+    init(model: WorkModel, companions: Companions, actions: PanelActions) {
+        self.companions = companions
         self.model = model
         self.actions = actions
         super.init()
@@ -25,7 +27,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
             ])
         }
         refreshIcon()
-        rest.start(model: model)
+        rest.start(model: model, updates: companions.updates)
     }
 
     @objc private func toggle() { popover.isShown ? close() : show() }
@@ -35,7 +37,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
     func show() {
         guard let button = item.button, !popover.isShown else { return }
         model.panelOpened()
-        let hosting = NSHostingController(rootView: PanelView(model: model, actions: actions))
+        let hosting = NSHostingController(rootView: PanelView(model: model, companions: companions, actions: actions))
         hosting.sizingOptions = .preferredContentSize
         popover.contentViewController = hosting
         NSApp.activate(ignoringOtherApps: true)

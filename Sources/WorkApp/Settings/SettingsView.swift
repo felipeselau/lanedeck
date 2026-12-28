@@ -6,7 +6,9 @@ struct SettingsView: View {
     static let size = CGSize(width: 480, height: 640)
     let model: WorkModel
     let login: LoginItem
+    let companions: Companions
     let addFolder: () -> Void
+    var introduce: () -> Void = {}
     var height = Self.size.height
 
     var body: some View {
@@ -74,6 +76,7 @@ struct SettingsView: View {
                 AppPicker(title: L("Editor"), identifiers: OpenIn.editors, choice: $preferences.editor)
                 AppPicker(title: L("Terminal"), identifiers: OpenIn.terminals, choice: $preferences.terminal)
             }
+            NotificationSettings(preferences: preferences, notifier: companions.notifier)
             Section {
                 LabeledContent(L("GitHub")) { Text(gitHub).foregroundStyle(.quiet) }
             } footer: {
@@ -84,6 +87,8 @@ struct SettingsView: View {
                 if login.needsApproval { Text(L("Allow it in System Settings, under Login Items.")).foregroundStyle(.quiet) }
                 if let problem = login.problem { Text(problem).foregroundStyle(.quiet) }
             }
+            UpdateSettings(preferences: preferences, updates: companions.updates)
+            HelpSettings(introduce: introduce)
         }
         .formStyle(.grouped)
         .frame(width: Self.size.width, height: height)

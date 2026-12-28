@@ -4,14 +4,22 @@ import WorkCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let model = WorkModel(source: MacSource(), preferences: Preferences())
+    private let model: WorkModel
+    private let companions: Companions
     private let login = LoginItem()
     private var panel: PanelController?
     private var settingsWindow: NSWindow?
 
+    override init() {
+        let preferences = Preferences()
+        model = WorkModel(source: MacSource(), preferences: preferences)
+        companions = Companions(notifier: Notifier(), updates: AppUpdate(preferences: preferences))
+        super.init()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
-        panel = PanelController(model: model, actions: PanelActions(
+        panel = PanelController(model: model, companions: companions, actions: PanelActions(
             open: { [weak self] in self?.open($0, $1) },
             visit: { [weak self] url in
                 self?.panel?.close()
@@ -20,8 +28,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             chooseFolder: { [weak self] in self?.chooseFolder() },
             includePersonalFolders: { [weak self] in Task { await self?.model.includePersonalFolders(true) } },
             settings: { [weak self] in self?.showSettings() },
+            start: { [weak self] in
+                self?.model.finishWelcome()
+                Task { await self?.companions.updates.check() }
+            },
             quit: { NSApp.terminate(nil) }
         ))
+        companions.notifier.open = { [weak self] target in
+            self?.panel?.show()
+            Task { await self?.model.show(target) }
+        }
+        model.alert = { [companions] in companions.notifier.apply($0) }
+        model.isWelcoming = !model.preferences.hasSeenWelcome
         login.refresh()
         let isFirst = !model.preferences.hasOpened
         model.preferences.hasOpened = true
@@ -62,11 +80,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow?.isVisible != true { panel?.show() }
     }
 
+    private func introduce() {
+        settingsWindow?.close()
+        model.isWelcoming = true
+        panel?.show()
+    }
+
     private func showSettings() {
         panel?.close()
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(
-                rootView: SettingsView(model: model, login: login) { [weak self] in self?.chooseFolder() }
+                rootView: SettingsView(
+                    model: model, login: login, companions: companions, addFolder: { [weak self] in self?.chooseFolder() },
+                    introduce: { [weak self] in self?.introduce() }
+                )
             ))
             window.title = L("{app} Settings")
             window.styleMask = [.titled, .closable]

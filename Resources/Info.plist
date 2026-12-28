@@ -29,5 +29,7 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Luiz Felipe Scheffer Selau</string>
+	<key>SourceRepository</key>
+	<string>felipeselau/lanedeck</string>
 </dict>
 </plist>

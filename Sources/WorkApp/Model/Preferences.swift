@@ -19,6 +19,10 @@ final class Preferences {
     var showsAgentTokens: Bool { didSet { store.set(showsAgentTokens, forKey: "showsAgentTokens") } }
     var editor: String? { didSet { store.set(editor, forKey: "editor") } }
     var terminal: String? { didSet { store.set(terminal, forKey: "terminal") } }
+    var alerts: Set<WorkAlert.Kind> { didSet { store.set(alerts.map(\.rawValue).sorted(), forKey: "alerts") } }
+    var checksForUpdates: Bool { didSet { store.set(checksForUpdates, forKey: "checksForUpdates") } }
+    var latestVersion: String? { didSet { store.set(latestVersion, forKey: "latestVersion") } }
+    var dismissedVersion: String? { didSet { store.set(dismissedVersion, forKey: "dismissedVersion") } }
     @ObservationIgnored private let store: UserDefaults
 
     init(store: UserDefaults = .standard) {
@@ -35,6 +39,10 @@ final class Preferences {
         showsServerRepository = flag("showsServerRepository", true)
         showsAgentCost = flag("showsAgentCost", true)
         showsAgentTokens = flag("showsAgentTokens", false)
+        alerts = Set((store.stringArray(forKey: "alerts") ?? []).compactMap(WorkAlert.Kind.init))
+        checksForUpdates = flag("checksForUpdates", true)
+        latestVersion = store.string(forKey: "latestVersion")
+        dismissedVersion = store.string(forKey: "dismissedVersion")
         editor = store.string(forKey: "editor")
         terminal = store.string(forKey: "terminal")
     }
@@ -42,6 +50,16 @@ final class Preferences {
     var hasOpened: Bool {
         get { store.bool(forKey: "hasOpened") }
         set { store.set(newValue, forKey: "hasOpened") }
+    }
+
+    var hasSeenWelcome: Bool {
+        get { store.bool(forKey: "hasSeenWelcome") }
+        set { store.set(newValue, forKey: "hasSeenWelcome") }
+    }
+
+    var lastUpdateCheck: Date? {
+        get { store.object(forKey: "lastUpdateCheck") as? Date }
+        set { store.set(newValue, forKey: "lastUpdateCheck") }
     }
 
     var known: [String] {

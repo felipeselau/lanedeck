@@ -62,6 +62,7 @@ final class WorkModel {
     private(set) var unreadable: [Repository] = []
     private(set) var stopping: Set<ProcessIdentity> = []
     var page = Page.list
+    var isWelcoming = false
     var expanded: WorkItem.ID?
     var expandedAgent: String?
     var expandedServer: ProcessIdentity?
@@ -100,6 +101,8 @@ final class WorkModel {
     var attentionCount: Int { attention.count + looseWaiting.count }
 
     @ObservationIgnored var announce: (String) -> Void = { _ in }
+    @ObservationIgnored var alert: (AlertWatch.Change) -> Void = { _ in }
+    @ObservationIgnored private var watch = AlertWatch()
     @ObservationIgnored private var asking: Set<String>?
     @ObservationIgnored private let source: WorkSource
     @ObservationIgnored private let clock: () -> Date
@@ -194,7 +197,7 @@ final class WorkModel {
         self.agents = agents
         hasReadAgents = true
         rebuild()
-        guard thorough else { return }
+        guard thorough else { return watchAgents(answer) }
         await adoptRepositories(run)
         guard run == generation else { return }
         for index in agents.indices {
@@ -203,6 +206,49 @@ final class WorkModel {
         guard run == generation else { return }
         self.agents = agents
         rebuild()
+        watchAgents(answer)
+    }
+
+    private func watchAgents(_ answer: AgentReading) {
+        if answer.isComplete { report(watch.agents(agentRows)) }
+    }
+
+    private func report(_ change: AlertWatch.Change) {
+        let wanted = isPanelOpen ? [] : change.fresh.filter { preferences.alerts.contains($0.kind) }
+        guard !wanted.isEmpty || !change.settled.isEmpty else { return }
+        alert(AlertWatch.Change(fresh: wanted, settled: change.settled))
+    }
+
+    func restChecks() async {
+        guard current == nil, hasLoaded, preferences.alerts.contains(.checks), isWaitingForChecks else { return }
+        await refresh()
+    }
+
+    func finishWelcome() {
+        preferences.hasSeenWelcome = true
+        isWelcoming = false
+    }
+
+    func show(_ target: WorkAlert.Target) async {
+        isWelcoming = false
+        cancelClose()
+        guard !find(target) else { return }
+        await refresh()
+        _ = find(target)
+    }
+
+    private func find(_ target: WorkAlert.Target) -> Bool {
+        switch target {
+        case .agent(let row):
+            guard let found = agentRows.first(where: { $0.value.rowID == row }) else { return false }
+            reveal(found.value)
+        case .lane(let id):
+            let lanes = groups.flatMap(\.items)
+            let same = lanes.first { $0.id == id } ?? lanes.first { $0.id.repository == id.repository && $0.id.branch != nil && $0.id.branch == id.branch }
+            guard let same else { return false }
+            reveal(same)
+        }
+        return true
     }
 
     func tick(now: Date = .now) async {
@@ -248,7 +294,9 @@ final class WorkModel {
             await loadRemote(run)
             if run == generation { remoteAt = now }
         }
-        guard run == generation, asking == nil else { return }
+        guard run == generation else { return }
+        report(watch.checks(items, answered: Set(remote.keys.filter { problems[$0] == nil })))
+        guard asking == nil else { return }
         asking = Set(calls.keys)
     }
 
